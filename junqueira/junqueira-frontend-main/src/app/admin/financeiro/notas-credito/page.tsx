@@ -24,7 +24,10 @@ import WelcomeHeader from '@/components/layout/WelcomeHeader';
 import StatCard from '@/components/layout/StatCard';
 import FilterSearchCard from '@/components/layout/FilterSearchCard';
 import { useDebounce } from '@/hooks/useDebounce';
-import { useCreditNotes } from '@/hooks/useCreditNotes';
+import { 
+  useCreditNotesOptimized as useCreditNotes,
+  useCreateCreditNoteOptimized as useCreateCreditNote
+} from '@/hooks/useFinanceOptimized';
 import useAuth from '@/hooks/useAuth';
 
 interface CreditNote {
@@ -69,16 +72,8 @@ const NotasCreditoPage = () => {
   // Debounce da busca
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
 
-  // Carregar notas de crédito quando a página carrega ou filtros mudam
-  useEffect(() => {
-    // Reset página quando filtros mudam (mas não quando é mudança de página)
-    if (currentPage !== 1 && debouncedSearchTerm) {
-      setCurrentPage(1);
-      return;
-    }
-    
-    fetchCreditNotes(currentPage, 10, debouncedSearchTerm);
-  }, [currentPage, debouncedSearchTerm, fetchCreditNotes]);
+  // O hook otimizado já carrega os dados automaticamente
+  // useEffect removido - dados carregados pelo hook
 
   // Handlers
   const handleViewDetails = useCallback((creditNote: CreditNote) => {

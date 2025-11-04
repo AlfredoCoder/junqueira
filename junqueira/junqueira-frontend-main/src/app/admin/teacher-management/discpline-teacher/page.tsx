@@ -61,6 +61,11 @@ export default function AtribuicoesProfessoresPage() {
   const [anosLetivos, setAnosLetivos] = useState<AnoLectivo[]>([]);
   const [loading, setLoading] = useState(true);
   
+  // Estados de paginação
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage] = useState(10);
+  const [searchTerm, setSearchTerm] = useState('');
+  
   // Estados do modal
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({
@@ -188,56 +193,43 @@ export default function AtribuicoesProfessoresPage() {
     e.preventDefault();
     
     try {
-      // Criar atribuição de disciplina
-      const disciplinaResponse = await fetch(`http://localhost:8000/api/professores/${formData.professorId}/disciplinas`, {
+      // Validações
+      if (!formData.professorId || !formData.disciplinaId || !formData.cursoId || !formData.anoLectivo) {
+        setMessage({ type: 'error', text: 'Todos os campos obrigatórios devem ser preenchidos' });
+        return;
+      }
+
+      // Usar nova API de atribuição completa
+      const atribuicaoData = {
+        professorId: parseInt(formData.professorId),
+        disciplinaId: parseInt(formData.disciplinaId),
+        cursoId: parseInt(formData.cursoId),
+        anoLectivo: formData.anoLectivo,
+        // Incluir turma se foi especificada
+        ...(formData.incluirTurma && formData.turmaId && { turmaId: parseInt(formData.turmaId) })
+      };
+
+      console.log('Enviando atribuição:', atribuicaoData);
+
+      const response = await fetch('http://localhost:8000/api/atribuicao-completa', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          disciplinaId: parseInt(formData.disciplinaId),
-          cursoId: parseInt(formData.cursoId),
-          anoLectivo: formData.anoLectivo
-        }),
+        body: JSON.stringify(atribuicaoData),
       });
 
-      if (disciplinaResponse.ok) {
-        const disciplinaData = await disciplinaResponse.json();
+      if (response.ok) {
+        const data = await response.json();
         
-        if (disciplinaData.success) {
-          // Se incluir turma, criar atribuição de turma também
-          if (formData.incluirTurma && formData.turmaId) {
-            const turmaResponse = await fetch(`http://localhost:8000/api/professores/${formData.professorId}/turmas`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                turmaId: parseInt(formData.turmaId),
-                disciplinaId: parseInt(formData.disciplinaId),
-                anoLectivo: formData.anoLectivo
-              }),
-            });
-
-            if (turmaResponse.ok) {
-              const turmaData = await turmaResponse.json();
-              if (turmaData.success) {
-                toast.success('Atribuições criadas com sucesso!');
-              } else {
-                toast.error(turmaData.message || 'Erro ao criar atribuição de turma');
-                return;
-              }
-            } else {
-              toast.error('Erro ao criar atribuição de turma');
-              return;
-            }
-          } else {
-            toast.success('Atribuição de disciplina criada com sucesso!');
-          }
-          
+        if (data.success) {
+          toast.success(data.message || 'Atribuição criada com sucesso!');
           setShowModal(false);
           resetForm();
         } else {
-          setMessage({ type: 'error', text: disciplinaData.message || 'Erro ao criar atribuição' });
+          setMessage({ type: 'error', text: data.message || 'Erro ao criar atribuição' });
         }
       } else {
-        setMessage({ type: 'error', text: 'Erro ao criar atribuição de disciplina' });
+        const errorData = await response.json().catch(() => ({}));
+        setMessage({ type: 'error', text: errorData.message || 'Erro ao criar atribuição' });
       }
 
     } catch (error) {

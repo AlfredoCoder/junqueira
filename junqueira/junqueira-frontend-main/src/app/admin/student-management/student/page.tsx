@@ -2,7 +2,10 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
+import { useDebounce } from '@/hooks/useDebounce';
 import {
   Card,
   CardContent,
@@ -66,6 +69,9 @@ export default function ListStudentPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
   
+  // Debounce para busca
+  const debouncedSearchTerm = useDebounce(searchTerm, 500);
+  
   // Estatísticas
   const [statistics, setStatistics] = useState<AlunosStatistics | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
@@ -105,8 +111,8 @@ export default function ListStudentPage() {
 
   // Carregar estudantes do backend quando filtros mudarem
   useEffect(() => {
-    getAllStudents(currentPage, itemsPerPage, searchTerm, statusFilter, courseFilter);
-  }, [currentPage, itemsPerPage, searchTerm, statusFilter, courseFilter, getAllStudents]);
+    getAllStudents(currentPage, itemsPerPage, debouncedSearchTerm, statusFilter, courseFilter);
+  }, [currentPage, itemsPerPage, debouncedSearchTerm, statusFilter, courseFilter, getAllStudents]);
 
   // Resetar para primeira página quando filtros mudarem
   useEffect(() => {
@@ -114,7 +120,7 @@ export default function ListStudentPage() {
       setCurrentPage(1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchTerm, statusFilter, courseFilter]);
+  }, [debouncedSearchTerm, statusFilter, courseFilter]);
 
   // Handler para abrir modal de exclusão
   const handleDeleteClick = useCallback((student: typeof students[0]) => {

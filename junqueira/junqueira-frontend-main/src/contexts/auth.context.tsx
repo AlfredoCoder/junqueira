@@ -42,12 +42,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           return;
         }
 
-        // Se há token, tenta buscar dados do usuário
-        const response: AuthResponse<LegacyUser> = await authService.getCurrentUser();
+        // Se há token, tenta verificar sessão
+        const response: AuthResponse<any> = await authService.integratedVerifySession();
 
         if (response.success && response.data) {
           setIsAuthenticated(true);
-          setUser(response.data);
+          setUser(response.data.usuario);
         } else {
           // Token inválido, limpar sessão
           authService.clearSession();
@@ -74,14 +74,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       setLoading(true);
 
-      const response: AuthResponse<LoginResponse> = await authService.login({
-        user: username,
-        passe: password
+      const response: AuthResponse<any> = await authService.integratedLogin({
+        username: username,
+        password: password
       });
 
 
       if (response.success && response.data) {
-        const userData = response.data.user as LegacyUser;
+        const userData = response.data.usuario;
 
         // Atualizar estado
         setIsAuthenticated(true);
@@ -112,7 +112,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const logout = async () => {
     try {
       setLoading(true);
-      const response = await authService.logout();
+      const response = await authService.integratedLogout();
 
       if (response.success) {
         toast.success(response.message || "Logout realizado com sucesso!");
@@ -135,10 +135,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       if (!isAuthenticated) return;
 
-      const response: AuthResponse<LegacyUser> = await authService.getCurrentUser();
+      const response: AuthResponse<any> = await authService.integratedVerifySession();
 
       if (response.success && response.data) {
-        setUser(response.data);
+        setUser(response.data.usuario);
       }
     } catch (error) {
       // Se falhar, fazer logout

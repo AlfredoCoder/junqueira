@@ -5,6 +5,8 @@ export interface StudentData {
   codigo: number;
   nome: string;
   numero_documento?: string;
+  bi?: string; // Campo BI alternativo
+  documento?: string; // Campo documento alternativo
   email?: string;
   telefone?: string;
   data_nascimento?: string;
@@ -212,9 +214,9 @@ export class TurmaReportService {
       
       doc.text('Nº', 18, yPosition);
       doc.text('Nome', 30, yPosition);
-      doc.text('Telefone', 95, yPosition);
-      doc.text('Documento', 125, yPosition);
-      doc.text('Idade', 160, yPosition);
+      doc.text('Telefone', 110, yPosition);
+      doc.text('Documento', 135, yPosition);
+      doc.text('Idade', 165, yPosition);
       doc.text('Status', 175, yPosition);
       yPosition += 12;
       
@@ -235,9 +237,9 @@ export class TurmaReportService {
           doc.rect(15, yPosition - 5, 180, 10, 'F');
           doc.text('Nº', 18, yPosition);
           doc.text('Nome', 30, yPosition);
-          doc.text('Telefone', 95, yPosition);
-          doc.text('Documento', 125, yPosition);
-          doc.text('Idade', 160, yPosition);
+          doc.text('Telefone', 110, yPosition);
+          doc.text('Documento', 135, yPosition);
+          doc.text('Idade', 165, yPosition);
           doc.text('Status', 175, yPosition);
           yPosition += 12;
           doc.setTextColor(0, 0, 0);
@@ -252,12 +254,22 @@ export class TurmaReportService {
         
         // Dados do aluno
         doc.text((index + 1).toString(), 18, yPosition);
-        doc.text(aluno.nome?.substring(0, 22) || 'N/A', 30, yPosition);
-        doc.text(aluno.telefone?.substring(0, 12) || 'N/A', 95, yPosition);
-        doc.text(aluno.numero_documento?.substring(0, 13) || 'N/A', 125, yPosition);
+        // Usar texto com quebra para nomes longos
+        const nomeCompleto = aluno.nome || 'N/A';
+        if (nomeCompleto.length > 35) {
+          const palavras = nomeCompleto.split(' ');
+          const linha1 = palavras.slice(0, Math.ceil(palavras.length / 2)).join(' ');
+          const linha2 = palavras.slice(Math.ceil(palavras.length / 2)).join(' ');
+          doc.text(linha1, 30, yPosition - 1);
+          doc.text(linha2, 30, yPosition + 2);
+        } else {
+          doc.text(nomeCompleto, 30, yPosition);
+        }
+        doc.text(aluno.telefone?.substring(0, 12) || 'N/A', 110, yPosition);
+        doc.text(aluno.numero_documento || aluno.bi || aluno.documento || 'N/A', 135, yPosition);
         
         // Idade
-        doc.text(this.getAge(aluno), 162, yPosition);
+        doc.text(this.getAge(aluno), 167, yPosition);
         
         // Status (sempre ativo para alunos matriculados)
         doc.setTextColor(34, 197, 94); // Verde
@@ -364,9 +376,9 @@ export class TurmaReportService {
             
             doc.text('Nº', 18, yPosition);
             doc.text('Nome', 30, yPosition);
-            doc.text('Telefone', 95, yPosition);
-            doc.text('Documento', 125, yPosition);
-            doc.text('Idade', 160, yPosition);
+            doc.text('Telefone', 110, yPosition);
+            doc.text('Documento', 135, yPosition);
+            doc.text('Idade', 165, yPosition);
             doc.text('Status', 175, yPosition);
             yPosition += 12;
             
@@ -387,9 +399,9 @@ export class TurmaReportService {
                 doc.rect(15, yPosition - 5, 180, 10, 'F');
                 doc.text('Nº', 18, yPosition);
                 doc.text('Nome', 30, yPosition);
-                doc.text('Telefone', 95, yPosition);
-                doc.text('Documento', 125, yPosition);
-                doc.text('Idade', 160, yPosition);
+                doc.text('Telefone', 110, yPosition);
+                doc.text('Documento', 135, yPosition);
+                doc.text('Idade', 165, yPosition);
                 doc.text('Status', 175, yPosition);
                 yPosition += 12;
                 doc.setTextColor(0, 0, 0);
@@ -404,12 +416,22 @@ export class TurmaReportService {
               
               // Dados do aluno
               doc.text((index + 1).toString(), 18, yPosition);
-              doc.text(aluno.nome?.substring(0, 22) || 'N/A', 30, yPosition);
-              doc.text(aluno.telefone?.substring(0, 12) || 'N/A', 95, yPosition);
-              doc.text(aluno.numero_documento?.substring(0, 13) || 'N/A', 125, yPosition);
+              // Usar texto com quebra para nomes longos
+              const nomeCompleto = aluno.nome || 'N/A';
+              if (nomeCompleto.length > 35) {
+                const palavras = nomeCompleto.split(' ');
+                const linha1 = palavras.slice(0, Math.ceil(palavras.length / 2)).join(' ');
+                const linha2 = palavras.slice(Math.ceil(palavras.length / 2)).join(' ');
+                doc.text(linha1, 30, yPosition - 1);
+                doc.text(linha2, 30, yPosition + 2);
+              } else {
+                doc.text(nomeCompleto, 30, yPosition);
+              }
+              doc.text(aluno.telefone?.substring(0, 12) || 'N/A', 110, yPosition);
+              doc.text(aluno.numero_documento || aluno.bi || aluno.documento || 'N/A', 135, yPosition);
               
               // Idade
-              doc.text(this.getAge(aluno), 162, yPosition);
+              doc.text(this.getAge(aluno), 167, yPosition);
               
               // Status (sempre ativo para alunos matriculados)
               doc.setTextColor(34, 197, 94); // Verde
@@ -600,7 +622,7 @@ export class TurmaReportService {
                         children: [new Paragraph({ text: aluno.telefone || 'N/A', alignment: AlignmentType.CENTER })],
                       }),
                       new TableCell({
-                        children: [new Paragraph({ text: aluno.numero_documento || 'N/A', alignment: AlignmentType.CENTER })],
+                        children: [new Paragraph({ text: aluno.numero_documento || aluno.bi || aluno.documento || 'N/A', alignment: AlignmentType.CENTER })],
                       }),
                       new TableCell({
                         children: [new Paragraph({ text: this.getAge(aluno), alignment: AlignmentType.CENTER })],
@@ -814,7 +836,7 @@ export class TurmaReportService {
                           children: [new Paragraph({ text: aluno.telefone || 'N/A', alignment: AlignmentType.CENTER })],
                         }),
                         new TableCell({
-                          children: [new Paragraph({ text: aluno.numero_documento || 'N/A', alignment: AlignmentType.CENTER })],
+                          children: [new Paragraph({ text: aluno.numero_documento || aluno.bi || aluno.documento || 'N/A', alignment: AlignmentType.CENTER })],
                         }),
                         new TableCell({
                           children: [new Paragraph({ text: this.getAge(aluno), alignment: AlignmentType.CENTER })],

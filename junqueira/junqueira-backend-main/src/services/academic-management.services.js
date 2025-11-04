@@ -1567,6 +1567,82 @@ export class AcademicManagementService {
     }
   }
 
+  static async createGradeCurricularByTurma(data) {
+    try {
+      const { turmaId, disciplinas } = data;
+
+      // Buscar informações da turma
+      const turma = await prisma.tb_turmas.findUnique({
+        where: { codigo: parseInt(turmaId) },
+        include: {
+          tb_classes: true,
+          tb_cursos: true
+        }
+      });
+
+      if (!turma) {
+        throw new AppError('Turma não encontrada', 404);
+      }
+
+      // Verificar se as disciplinas existem
+      const disciplinasExistentes = await prisma.tb_disciplinas.findMany({
+        where: {
+          codigo: { in: disciplinas.map(d => parseInt(d)) }
+        }
+      });
+
+      if (disciplinasExistentes.length !== disciplinas.length) {
+        throw new AppError('Uma ou mais disciplinas não foram encontradas', 404);
+      }
+
+      // Verificar se já existem disciplinas na grade curricular desta turma
+      const disciplinasExistentesGrade = await prisma.tb_grade_curricular.findMany({
+        where: {
+          codigo_Turma: parseInt(turmaId),
+          codigo_disciplina: { in: disciplinas.map(d => parseInt(d)) }
+        }
+      });
+
+      if (disciplinasExistentesGrade.length > 0) {
+        const disciplinasConflito = disciplinasExistentesGrade.map(d => d.codigo_disciplina);
+        throw new AppError(`Algumas disciplinas já estão na grade curricular desta turma: ${disciplinasConflito.join(', ')}`, 409);
+      }
+
+      // Criar registros na grade curricular
+      const dadosParaCriar = disciplinas.map(disciplinaId => ({
+        codigo_disciplina: parseInt(disciplinaId),
+        codigo_Classe: turma.codigo_Classe,
+        codigo_Curso: turma.codigo_Curso,
+        codigo_Turma: parseInt(turmaId),
+        codigo_user: 1, // Usuário padrão
+        codigo_empresa: 1, // Empresa padrão
+        status: 1, // Status ativo
+        codigoTipoNota: 1 // Tipo de nota padrão
+      }));
+
+      const resultado = await prisma.tb_grade_curricular.createMany({
+        data: dadosParaCriar
+      });
+
+      return {
+        message: `Grade curricular criada com ${resultado.count} disciplinas para a turma ${turma.designacao}`,
+        data: {
+          disciplinasAdicionadas: resultado.count,
+          turma: {
+            codigo: turma.codigo,
+            designacao: turma.designacao,
+            classe: turma.tb_classes.designacao,
+            curso: turma.tb_cursos.designacao
+          }
+        }
+      };
+    } catch (error) {
+      console.error('Erro detalhado ao criar grade curricular por turma:', error);
+      if (error instanceof AppError) throw error;
+      throw new AppError(`Erro ao criar grade curricular por turma: ${error.message}`, 500);
+    }
+  }
+
   static async updateGradeCurricular(id, data) {
     try {
       const existingGrade = await prisma.tb_grade_curricular.findUnique({
@@ -1622,56 +1698,65 @@ export class AcademicManagementService {
 
   static async getGradeCurricular(page = 1, limit = 10, search = '') {
     try {
-      const skip = (page - 1) * limit;
-      
-      const where = search ? {
-        OR: [
-          {
-            tb_disciplinas: {
-              designacao: {
-                contains: search,
-                mode: 'insensitive'
-              }
-            }
-          },
-          {
-            tb_classes: {
-              designacao: {
-                contains: search,
-                mode: 'insensitive'
-              }
-            }
-          },
-          {
-            tb_cursos: {
-              designacao: {
-                contains: search,
-                mode: 'insensitive'
-              }
-            }
-          }
+      // Buscar todas as grades curriculares agrupadas por turma/classe/curso
+      const gradesRaw = await prisma.tb_grade_curricular.findMany({
+        include: {
+          tb_disciplinas: { select: { codigo: true, designacao: true } },
+          tb_classes: { select: { codigo: true, designacao: true } },
+          tb_cursos: { select: { codigo: true, designacao: true } },
+          tb_turmas: { select: { codigo: true, designacao: true } }
+        },
+        orderBy: [
+          { tb_cursos: { designacao: 'asc' } },
+          { tb_classes: { designacao: 'asc' } },
+          { tb_turmas: { designacao: 'asc' } }
         ]
-      } : {};
+      });
 
-      const [gradeCurricular, total] = await Promise.all([
-        prisma.tb_grade_curricular.findMany({
-          where,
-          skip,
-          take: limit,
-          include: {
-            tb_disciplinas: { select: { codigo: true, designacao: true } },
-            tb_classes: { select: { codigo: true, designacao: true } },
-            tb_cursos: { select: { codigo: true, designacao: true } }
-          },
-          orderBy: { codigo: 'asc' }
-        }),
-        prisma.tb_grade_curricular.count({ where })
-      ]);
+      // Agrupar por turma/classe/curso
+      const gradesAgrupadas = {};
+      
+      gradesRaw.forEach(grade => {
+        const chave = `${grade.tb_cursos.designacao}-${grade.tb_classes.designacao}${grade.tb_turmas ? `-${grade.tb_turmas.designacao}` : ''}`;
+        
+        if (!gradesAgrupadas[chave]) {
+          gradesAgrupadas[chave] = {
+            curso: grade.tb_cursos.designacao,
+            classe: grade.tb_classes.designacao,
+            turma: grade.tb_turmas?.designacao || null,
+            disciplinas: []
+          };
+        }
+        
+        gradesAgrupadas[chave].disciplinas.push({
+          codigo: grade.codigo,
+          disciplina: {
+            codigo: grade.tb_disciplinas.codigo,
+            designacao: grade.tb_disciplinas.designacao
+          }
+        });
+      });
 
+      // Converter para array
+      const gradesArray = Object.values(gradesAgrupadas);
+
+      // Aplicar filtro de busca se necessário
+      const gradesFiltradas = search ? 
+        gradesArray.filter(grade => 
+          grade.curso.toLowerCase().includes(search.toLowerCase()) ||
+          grade.classe.toLowerCase().includes(search.toLowerCase()) ||
+          (grade.turma && grade.turma.toLowerCase().includes(search.toLowerCase())) ||
+          grade.disciplinas.some(d => d.disciplina.designacao.toLowerCase().includes(search.toLowerCase()))
+        ) : gradesArray;
+
+      // Aplicar paginação
+      const skip = (page - 1) * limit;
+      const gradesPaginadas = gradesFiltradas.slice(skip, skip + limit);
+      const total = gradesFiltradas.length;
       const totalPages = Math.ceil(total / limit);
 
       return {
-        data: gradeCurricular,
+        data: gradesPaginadas,
         pagination: {
           currentPage: page,
           totalPages,
@@ -1682,6 +1767,7 @@ export class AcademicManagementService {
         }
       };
     } catch (error) {
+      console.error('Erro ao buscar grade curricular:', error);
       throw new AppError('Erro ao buscar grade curricular', 500);
     }
   }
@@ -1916,6 +2002,230 @@ export class AcademicManagementService {
     } catch (error) {
       console.error('Erro ao gerar relatório completo:', error);
       throw new AppError('Erro ao gerar relatório completo de turmas', 500);
+    }
+  }
+
+  /**
+   * Buscar alunos de uma turma específica
+   */
+  static async getAlunosByTurma(turmaId) {
+    try {
+      // Verificar se a turma existe
+      const turma = await prisma.tb_turmas.findUnique({
+        where: { codigo: turmaId }
+      });
+
+      if (!turma) {
+        throw new AppError('Turma não encontrada', 404);
+      }
+
+      // Buscar alunos confirmados na turma
+      const confirmacoes = await prisma.tb_confirmacoes.findMany({
+        where: {
+          codigo_Turma: turmaId
+        },
+        include: {
+          tb_matriculas: {
+            include: {
+              tb_alunos: true
+            }
+          }
+        }
+      });
+
+      // Extrair dados dos alunos
+      const alunos = confirmacoes.map(confirmacao => {
+        const aluno = confirmacao.tb_matriculas.tb_alunos;
+        return {
+          codigo: aluno.codigo,
+          nome: aluno.nome,
+          numero_documento: aluno.n_documento_identificacao || aluno.numero_documento || aluno.bi || aluno.documento || 'N/A',
+          email: aluno.email || 'N/A',
+          telefone: aluno.telefone || 'N/A',
+          data_nascimento: aluno.dataNascimento,
+          genero: aluno.sexo
+        };
+      });
+
+      return alunos;
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      console.error('Erro ao buscar alunos da turma:', error);
+      throw new AppError('Erro interno ao buscar alunos da turma', 500);
+    }
+  }
+
+  // ===============================
+  // SALAS - CRUD COMPLETO
+  // ===============================
+
+  static async createSala(data) {
+    try {
+      const { designacao } = data;
+
+      // Verificar se já existe uma sala com a mesma designação
+      const existingSala = await prisma.tb_salas.findFirst({
+        where: {
+          designacao: designacao.trim()
+        }
+      });
+
+      if (existingSala) {
+        throw new AppError('Já existe uma sala com esta designação', 409);
+      }
+
+      return await prisma.tb_salas.create({
+        data: {
+          designacao: designacao.trim()
+        }
+      });
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      console.error('Erro ao criar sala:', error);
+      throw new AppError('Erro interno ao criar sala', 500);
+    }
+  }
+
+  static async getSalas({ page = 1, limit = 10, search = '' }) {
+    try {
+      const offset = (page - 1) * limit;
+
+      // Construir filtros
+      const where = {};
+      if (search) {
+        where.designacao = {
+          contains: search
+        };
+      }
+
+      // Buscar salas com paginação
+      const [salas, total] = await Promise.all([
+        prisma.tb_salas.findMany({
+          where,
+          skip: offset,
+          take: limit,
+          orderBy: {
+            codigo: 'desc'
+          }
+        }),
+        prisma.tb_salas.count({ where })
+      ]);
+
+      const totalPages = Math.ceil(total / limit);
+
+      return {
+        data: salas,
+        pagination: {
+          currentPage: page,
+          totalPages,
+          totalItems: total,
+          itemsPerPage: limit,
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1
+        }
+      };
+    } catch (error) {
+      console.error('Erro ao buscar salas:', error);
+      throw new AppError('Erro interno ao buscar salas', 500);
+    }
+  }
+
+  static async getSalaById(id) {
+    try {
+      const sala = await prisma.tb_salas.findUnique({
+        where: {
+          codigo: id
+        }
+      });
+
+      return sala;
+    } catch (error) {
+      console.error('Erro ao buscar sala por ID:', error);
+      throw new AppError('Erro interno ao buscar sala', 500);
+    }
+  }
+
+  static async updateSala(id, data) {
+    try {
+      const { designacao } = data;
+
+      // Verificar se a sala existe
+      const existingSala = await prisma.tb_salas.findUnique({
+        where: {
+          codigo: id
+        }
+      });
+
+      if (!existingSala) {
+        throw new AppError('Sala não encontrada', 404);
+      }
+
+      // Verificar se já existe outra sala com a mesma designação
+      if (designacao && designacao.trim() !== existingSala.designacao) {
+        const duplicateSala = await prisma.tb_salas.findFirst({
+          where: {
+            designacao: designacao.trim(),
+            codigo: {
+              not: id
+            }
+          }
+        });
+
+        if (duplicateSala) {
+          throw new AppError('Já existe uma sala com esta designação', 409);
+        }
+      }
+
+      return await prisma.tb_salas.update({
+        where: {
+          codigo: id
+        },
+        data: {
+          ...(designacao && { designacao: designacao.trim() })
+        }
+      });
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      console.error('Erro ao atualizar sala:', error);
+      throw new AppError('Erro interno ao atualizar sala', 500);
+    }
+  }
+
+  static async deleteSala(id) {
+    try {
+      // Verificar se a sala existe
+      const existingSala = await prisma.tb_salas.findUnique({
+        where: {
+          codigo: id
+        }
+      });
+
+      if (!existingSala) {
+        throw new AppError('Sala não encontrada', 404);
+      }
+
+      // Verificar se há turmas usando esta sala
+      const turmasUsandoSala = await prisma.tb_turmas.findMany({
+        where: {
+          codigo_Sala: id
+        }
+      });
+
+      if (turmasUsandoSala.length > 0) {
+        throw new AppError(`Não é possível excluir esta sala pois existem ${turmasUsandoSala.length} turma(s) utilizando-a`, 400);
+      }
+
+      await prisma.tb_salas.delete({
+        where: {
+          codigo: id
+        }
+      });
+
+      return { success: true };
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      console.error('Erro ao excluir sala:', error);
+      throw new AppError('Erro interno ao excluir sala', 500);
     }
   }
 }

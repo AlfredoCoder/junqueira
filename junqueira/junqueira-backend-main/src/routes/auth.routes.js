@@ -39,6 +39,7 @@
 
 import express from 'express';
 import { AuthController } from '../controller/auth.controller.js';
+import { login, logoutUsuario, verificarSessao, alterarSenha, obterPermissoes } from '../controllers/auth.controller.js';
 import { 
   authenticateToken, 
   verifyUserExists,
@@ -633,6 +634,229 @@ router.post('/legacy/reset-password', authenticateToken, AuthController.resetPas
  *         description: Erro interno do servidor
  */
 router.get('/legacy/me', authenticateToken, AuthController.getCurrentUserLegacy);
+
+// ========== SISTEMA INTEGRADO DE USUÁRIOS ==========
+
+/**
+ * @swagger
+ * /api/auth/integrated/login:
+ *   post:
+ *     summary: Login integrado (Professores, Alunos e Administradores)
+ *     description: Sistema de login unificado que autentica professores, alunos e administradores
+ *     tags: [Sistema Integrado]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - username
+ *               - password
+ *             properties:
+ *               username:
+ *                 type: string
+ *                 description: Username gerado automaticamente
+ *                 example: "joao.silva"
+ *               password:
+ *                 type: string
+ *                 description: Senha do usuário (padrão 123456)
+ *                 example: "123456"
+ *     responses:
+ *       200:
+ *         description: Login realizado com sucesso
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: "Login realizado com sucesso"
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     usuario:
+ *                       type: object
+ *                       properties:
+ *                         codigo:
+ *                           type: integer
+ *                         nome:
+ *                           type: string
+ *                         username:
+ *                           type: string
+ *                         tipo:
+ *                           type: string
+ *                           enum: [Professor, Aluno, Administrador]
+ *                     dadosEspecificos:
+ *                       type: object
+ *                       properties:
+ *                         tipo:
+ *                           type: string
+ *                           enum: [professor, aluno, admin]
+ *                         dados:
+ *                           type: object
+ *                     token:
+ *                       type: string
+ *       401:
+ *         description: Credenciais inválidas
+ *       500:
+ *         description: Erro interno do servidor
+ */
+router.post('/integrated/login', login);
+
+/**
+ * @swagger
+ * /api/auth/integrated/logout:
+ *   post:
+ *     summary: Logout do sistema integrado
+ *     description: Realiza logout de usuários do sistema integrado
+ *     tags: [Sistema Integrado]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - codigo
+ *             properties:
+ *               codigo:
+ *                 type: integer
+ *                 description: Código do usuário
+ *     responses:
+ *       200:
+ *         description: Logout realizado com sucesso
+ *       500:
+ *         description: Erro interno do servidor
+ */
+router.post('/integrated/logout', logoutUsuario);
+
+/**
+ * @swagger
+ * /api/auth/integrated/verify:
+ *   get:
+ *     summary: Verificar sessão ativa
+ *     description: Verifica se o token JWT é válido
+ *     tags: [Sistema Integrado]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Sessão válida
+ *       401:
+ *         description: Token inválido ou expirado
+ */
+router.get('/integrated/verify', verificarSessao);
+
+/**
+ * @swagger
+ * /api/auth/integrated/change-password:
+ *   post:
+ *     summary: Alterar senha do usuário
+ *     description: Permite alterar a senha do usuário autenticado
+ *     tags: [Sistema Integrado]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - codigo
+ *               - senhaAtual
+ *               - novaSenha
+ *             properties:
+ *               codigo:
+ *                 type: integer
+ *                 description: Código do usuário
+ *               senhaAtual:
+ *                 type: string
+ *                 description: Senha atual
+ *               novaSenha:
+ *                 type: string
+ *                 description: Nova senha (mínimo 6 caracteres)
+ *                 minLength: 6
+ *     responses:
+ *       200:
+ *         description: Senha alterada com sucesso
+ *       400:
+ *         description: Dados inválidos
+ *       500:
+ *         description: Erro interno do servidor
+ */
+router.post('/integrated/change-password', alterarSenha);
+
+/**
+ * @swagger
+ * /api/auth/integrated/permissions:
+ *   get:
+ *     summary: Obter permissões do usuário atual
+ *     description: Retorna as permissões específicas do usuário baseado no seu tipo
+ *     tags: [Sistema Integrado]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Permissões obtidas com sucesso
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: "Permissões obtidas com sucesso"
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     usuario:
+ *                       type: object
+ *                       properties:
+ *                         codigo:
+ *                           type: integer
+ *                         nome:
+ *                           type: string
+ *                         username:
+ *                           type: string
+ *                         tipo:
+ *                           type: string
+ *                           enum: [Administrador, Professor, Aluno, Secretaria, Diretor, Operador]
+ *                     permissoes:
+ *                       type: object
+ *                       properties:
+ *                         dashboard:
+ *                           type: array
+ *                           items:
+ *                             type: string
+ *                         gestaoAcademica:
+ *                           type: array
+ *                           items:
+ *                             type: string
+ *                         gestaoAlunos:
+ *                           type: array
+ *                           items:
+ *                             type: string
+ *                         professores:
+ *                           type: array
+ *                           items:
+ *                             type: string
+ *                         financeiro:
+ *                           type: array
+ *                           items:
+ *                             type: string
+ *       401:
+ *         description: Token inválido ou expirado
+ *       500:
+ *         description: Erro interno do servidor
+ */
+router.get('/integrated/permissions', obterPermissoes);
 
 // Rota de teste
 router.get('/test', (req, res) => {

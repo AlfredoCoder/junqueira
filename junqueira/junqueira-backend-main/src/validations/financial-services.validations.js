@@ -161,7 +161,14 @@ export const tipoServicoCreateSchema = z.object({
       z.number().int().positive()
     ])
     .optional()
-    .nullable()
+    .nullable(),
+  percentualDesconto: z
+    .union([
+      z.string().transform(val => parseFloat(val)),
+      z.number()
+    ])
+    .refine(val => !isNaN(val) && val >= 0 && val <= 100, "Percentual de desconto deve ser entre 0 e 100")
+    .optional()
 }).strict();
 
 export const tipoServicoUpdateSchema = z.object({

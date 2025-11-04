@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useCallback, useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
+import { useDebounce } from '@/hooks/useDebounce';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -43,194 +45,149 @@ import {
 import { useMatriculas, useMatriculasStatistics, useDeleteMatricula } from '@/hooks/useMatricula';
 import { ConfirmDeleteEnrollmentModal } from '@/components/enrollment/confirm-delete-enrollment-modal';
 
-import { useRouter } from 'next/navigation';
 import StatCard from '@/components/layout/StatCard';
 import { WelcomeHeader } from '@/components/dashboard';
+import FilterSearchCard from '@/components/layout/FilterSearchCard';
 import { calculateAge } from '@/utils/calculateAge.utils';
 import { useFilterOptions } from '@/hooks/useFilterOptions';
-import FilterSearchCard from '@/components/layout/FilterSearchCard';
 import { toast } from 'react-toastify';
 
 export default function EnrollmentsListPage() {
-  // Estados para filtros
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [courseFilter, setCourseFilter] = useState("all");
-  
-  // Hooks da API
+  const router = useRouter();
+
+  // Estados para paginação e filtros
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
   const [searchTerm, setSearchTerm] = useState("");
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [courseFilter, setCourseFilter] = useState("all");
   
-  // Passar filtros para o hook - agora a filtragem é feita no backend
+  // Debounce para busca
+  const debouncedSearchTerm = useDebounce(searchTerm, 500);
+
+  // Estados para modais
+  const [selectedMatricula, setSelectedMatricula] = useState<any>(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+
+  // Hooks da API com paginação
   const { matriculas, pagination, loading, error, refetch } = useMatriculas(
     currentPage, 
     itemsPerPage, 
     debouncedSearchTerm,
-    statusFilter,
-    courseFilter
+    statusFilter === "all" ? null : statusFilter,
+    courseFilter === "all" ? null : courseFilter
   );
+  
+  const { statistics, loading: statsLoading } = useMatriculasStatistics();
+  const { deleteMatricula, loading: deleteLoading } = useDeleteMatricula();
 
-  // Hook para estatísticas - também filtra no backend
-  const { statistics, loading: statsLoading } = useMatriculasStatistics(statusFilter, courseFilter);
-
-  const router = useRouter();
-  const { statusOptions, courseOptions } = useFilterOptions();
-
-  // Hook para exclusão de matrícula
-  const { deleteMatricula, loading: deleteLoading, error: deleteError } = useDeleteMatricula();
-
-  // Estados do modal de exclusão
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [enrollmentToDelete, setEnrollmentToDelete] = useState<{
-    codigo: number;
-    alunoNome: string;
-    cursoNome: string;
-    dataMatricula: string;
-    hasConfirmacoes: boolean;
-  } | null>(null);
-  const [deleteResult, setDeleteResult] = useState<{
-    tipo?: 'cascade_delete' | 'soft_delete' | 'hard_delete';
-    detalhes?: Record<string, number | boolean>;
-    info?: string;
-  } | null>(null);
-
-  // Debounce para busca
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      setDebouncedSearchTerm(searchTerm);
-      setCurrentPage(1); // Reset para primeira página quando buscar
-    }, 500);
-
-    return () => clearTimeout(timeoutId);
-  }, [searchTerm]);
+  // Handlers para paginação
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
 
   // Reset página quando filtros mudarem
   useEffect(() => {
     setCurrentPage(1);
-  }, [statusFilter, courseFilter]);
+  }, [debouncedSearchTerm, statusFilter, courseFilter]);
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('pt-AO');
+  // Handler para exclusão
+  const handleDelete = async (matricula: any) => {
+    setSelectedMatricula(matricula);
+    setShowDeleteModal(true);
   };
 
-  // Handler para abrir modal de exclusão
-  const handleDeleteClick = useCallback((enrollment: typeof matriculas[0]) => {
-    setEnrollmentToDelete({
-      codigo: enrollment.codigo,
-      alunoNome: enrollment.tb_alunos.nome,
-      cursoNome: enrollment.tb_cursos.designacao,
-      dataMatricula: enrollment.data_Matricula,
-      hasConfirmacoes: !!(enrollment.tb_confirmacoes && enrollment.tb_confirmacoes.length > 0)
-    });
-    setDeleteResult(null);
-    setDeleteModalOpen(true);
-  }, []);
-  // Handler para confirmar exclusão
   const handleConfirmDelete = async () => {
-    if (!enrollmentToDelete) return;
+    if (!selectedMatricula) return;
 
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const response = await deleteMatricula(enrollmentToDelete.codigo) as any;
-      
+      await deleteMatricula(selectedMatricula.codigo);
       toast.success('Matrícula excluída com sucesso!');
-      
-      // Definir resultado para exibir detalhes
-      setDeleteResult({
-        tipo: 'cascade_delete',
-        detalhes: response?.detalhes || {},
-        info: response?.info || 'Matrícula excluída com sucesso'
-      });
-
-      // Recarregar a lista após 2 segundos
-      setTimeout(() => {
-        refetch();
-        setDeleteModalOpen(false);
-        setEnrollmentToDelete(null);
-        setDeleteResult(null);
-      }, 2000);
-      
+      setShowDeleteModal(false);
+      setSelectedMatricula(null);
+      refetch();
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Erro ao excluir matrícula';
-      console.error('Erro ao excluir matrícula:', error);
-      toast.error(errorMessage);
+      toast.error('Erro ao excluir matrícula');
     }
   };
 
-  // Handler para fechar modal
-  const handleCloseDeleteModal = useCallback(() => {
-    if (!deleteLoading) {
-      setDeleteModalOpen(false);
-      setEnrollmentToDelete(null);
-      setDeleteResult(null);
-    }
-  }, []);
-  return (
-    <div className="space-y-6 ultra-fast-fade">
+  // Opções para filtros
+  const statusOptions = [
+    { value: "all", label: "Todos os Status" },
+    { value: "1", label: "Ativo" },
+    { value: "0", label: "Inativo" }
+  ];
 
-      {/* Header seguindo padrão do Dashboard */}
-      <WelcomeHeader
+  const courseOptions = [
+    { value: "all", label: "Todos os Cursos" },
+    { value: "1", label: "Informática" },
+    { value: "2", label: "Contabilidade" },
+    { value: "3", label: "Administração" }
+  ];
+
+  const getStatusBadge = (status: number) => {
+    return status === 1 ? (
+      <Badge variant="default" className="bg-green-100 text-green-800 border-green-200">
+        <CheckCircle className="h-3 w-3 mr-1" />
+        Ativo
+      </Badge>
+    ) : (
+      <Badge variant="secondary" className="bg-red-100 text-red-800 border-red-200">
+        <Clock className="h-3 w-3 mr-1" />
+        Inativo
+      </Badge>
+    );
+  };
+
+  if (loading && currentPage === 1) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin" />
+        <span className="ml-2 text-gray-600">Carregando matrículas...</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <WelcomeHeader 
         title="Gestão de Matrículas"
-        description="erencie todas as matrículas dos alunos. Visualize informações detalhadas, acompanhe confirmações e mantenha os registros sempre atualizados."
-        titleBtnRight=' Nova Matrícula'
-        iconBtnRight={<Plus className="w-5 h-5 mr-2" />}
-        onClickBtnRight={() => window.location.href = '/admin/student-management/enrolls/add'}
       />
 
-      {/* Stats Cards seguindo padrão do Dashboard */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
-        {/* Card Total de Matrículas */}
-
-        <StatCard
-          title="Total de Matrículas"
-          value={statsLoading ? "..." : (statistics?.total || pagination?.totalItems || 0).toString()}
-          change="Total"
-          changeType="up"
-          icon={Users}
-          color="text-[#182F59]"
-          bgColor="bg-gradient-to-br from-blue-50 via-white to-blue-50/50"
-          accentColor="bg-gradient-to-br from-[#182F59] to-[#1a3260]"
-        />
-
-        <StatCard
-          title="Matrículas Ativas"
-          value={statsLoading ? "..." : (statistics?.ativas || 0).toString()}
-          change="Ativos"
-          changeType="up"
-          icon={CheckCircle}
-          color="text-emerald-600"
-          bgColor="bg-gradient-to-br from-emerald-50 via-white to-emerald-50/50"
-          accentColor="bg-gradient-to-br from-emerald-500 to-green-600"
-        />
-
-        <StatCard
-          title="Matrículas Com Confirmação"
-          value={statsLoading ? "..." : (statistics?.comConfirmacao || 0).toString()}
-          change="Confirmação"
-          changeType="up"
-          icon={BookOpen}
-          color="text-[#FFD002]"
-          bgColor="bg-gradient-to-br from-amber-50 via-white to-yellow-50/50"
-          accentColor="bg-gradient-to-br from-[#FFD002] to-[#F5DEB3]"
-        />
-
-        <StatCard
-          title="Matrículas Sem Confirmação"
-          value={statsLoading ? "..." : (statistics?.semConfirmacao || 0).toString()}
-          change="Atenção"
-          changeType="up"
-          icon={Clock}
-          color="text-[#FF4D4D]"
-          bgColor="bg-gradient-to-br from-red-50 via-white to-red-50/50"
-          accentColor="bg-gradient-to-br from-red-500 to-red-600 "
-        />
-      </div>
+      {/* Cards de Estatísticas */}
+      {statistics && !statsLoading && (
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <StatCard
+            title="Total de Matrículas"
+            value={statistics.total || 0}
+            icon={Users}
+            description="Matrículas cadastradas"
+          />
+          <StatCard
+            title="Matrículas Ativas"
+            value={statistics.ativas || 0}
+            icon={CheckCircle}
+            description="Em andamento"
+          />
+          <StatCard
+            title="Matrículas Inativas"
+            value={statistics.inativas || 0}
+            icon={Clock}
+            description="Suspensas ou canceladas"
+          />
+          <StatCard
+            title="Este Mês"
+            value={statistics.esteMes || 0}
+            icon={Calendar}
+            description="Novas matrículas"
+          />
+        </div>
+      )}
 
       {/* Filtros e Busca */}
       <FilterSearchCard
         title="Filtros e Busca"
-        searchPlaceholder="Buscar por aluno ou curso..."
+        searchPlaceholder="Buscar por nome do aluno, curso..."
         searchValue={searchTerm}
         onSearchChange={setSearchTerm}
         filters={[
@@ -239,133 +196,80 @@ export default function EnrollmentsListPage() {
             value: statusFilter,
             onChange: setStatusFilter,
             options: statusOptions,
-            width: "w-48"
+            width: "w-[180px]"
           },
           {
             label: "Curso",
             value: courseFilter,
             onChange: setCourseFilter,
             options: courseOptions,
-            width: "w-48"
+            width: "w-[200px]"
           }
         ]}
+        isSearching={loading}
       />
 
       {/* Tabela de Matrículas */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Users className="h-5 w-5" />
-              <span>Lista de Matrículas</span>
-            </div>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="flex items-center space-x-2">
+            <BookOpen className="h-5 w-5" />
+            <span>Lista de Matrículas</span>
+            {pagination && (
+              <span className="text-sm text-gray-500">
+                ({pagination.totalItems} total)
+              </span>
+            )}
           </CardTitle>
+          <Button 
+            onClick={() => router.push('/admin/student-management/enrolls/add')}
+            className="bg-[#F9CD1D] hover:bg-[#F9CD1D]/90 text-black"
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Nova Matrícula
+          </Button>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Aluno</TableHead>
-                  <TableHead>Curso</TableHead>
-                  <TableHead>Data Matrícula</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Confirmação</TableHead>
-                  <TableHead>Turma</TableHead>
-                  <TableHead className="text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
+          {error ? (
+            <div className="flex items-center justify-center py-8 text-red-500">
+              <AlertCircle className="h-8 w-8 mr-2" />
+              <span>Erro ao carregar matrículas: {error}</span>
+            </div>
+          ) : matriculas && matriculas.length > 0 ? (
+            <>
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8">
-                      <Loader2 className="h-8 w-8 animate-spin mx-auto text-[#F9CD1D] loading-spinner" />
-                      <p className="mt-2 text-gray-600">Carregando matrículas...</p>
-                    </TableCell>
+                    <TableHead>Código</TableHead>
+                    <TableHead>Aluno</TableHead>
+                    <TableHead>Curso</TableHead>
+                    <TableHead>Data Matrícula</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Ações</TableHead>
                   </TableRow>
-                ) : error ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8">
-                      <p className="text-red-600 mb-4">{error}</p>
-                      <Button onClick={() => refetch()} variant="outline">
-                        Tentar novamente
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ) : matriculas.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8">
-                      <div className="flex flex-col items-center space-y-2 ultra-fast-fade">
-                        <AlertCircle className="h-8 w-8 text-gray-400" />
-                        <p className="text-gray-600">
-                          {searchTerm || statusFilter !== "all" || courseFilter !== "all"
-                            ? "Nenhuma matrícula encontrada com os filtros aplicados."
-                            : "Nenhuma matrícula encontrada."}
-                        </p>
-                        {(searchTerm || statusFilter !== "all" || courseFilter !== "all") && (
-                          <p className="text-sm text-gray-500">Tente ajustar os filtros de busca.</p>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  matriculas.map((enrollment) => (
-                    <TableRow key={enrollment.codigo}>
-                      <TableCell>
-                        <div className="flex items-center space-x-3">
-                          <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center">
-                            <Users className="h-5 w-5 text-gray-500" />
-                          </div>
-                          <div>
-                            <p className="font-medium text-gray-900">{enrollment.tb_alunos.nome}</p>
-                            <p className="text-sm text-gray-500">
-                              {enrollment.tb_alunos.dataNascimento ? calculateAge(enrollment.tb_alunos.dataNascimento) : 'N/A'} anos • {enrollment.tb_alunos.sexo === 'M' ? 'Masculino' : 'Feminino'}
-                            </p>
-                          </div>
-                        </div>
+                </TableHeader>
+                <TableBody>
+                  {matriculas.map((matricula: any) => (
+                    <TableRow key={matricula.codigo}>
+                      <TableCell className="font-medium">
+                        {matricula.codigo}
                       </TableCell>
                       <TableCell>
                         <div>
-                          <p className="font-medium text-gray-900">{enrollment.tb_cursos.designacao}</p>
-                          <p className="text-sm text-gray-500">{enrollment.tb_cursos.duracao}</p>
+                          <p className="font-medium">{matricula.tb_alunos?.nome}</p>
+                          <p className="text-sm text-gray-500">
+                            {matricula.tb_alunos?.email}
+                          </p>
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center space-x-2">
-                          <Calendar className="h-4 w-4 text-gray-400" />
-                          <span className="text-sm">{formatDate(enrollment.data_Matricula)}</span>
-                        </div>
+                        {matricula.tb_cursos?.designacao}
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={enrollment.codigoStatus === 1 ? "default" : "secondary"}
-                          className={enrollment.codigoStatus === 1 ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}
-                        >
-                          {enrollment.codigoStatus === 1 ? "Ativa" : "Inativa"}
-                        </Badge>
+                        {new Date(matricula.data_Matricula).toLocaleDateString('pt-BR')}
                       </TableCell>
                       <TableCell>
-                        {enrollment.tb_confirmacoes && enrollment.tb_confirmacoes.length > 0 ? (
-                          <Badge variant="default" className="bg-blue-100 text-blue-800">
-                            <CheckCircle className="h-3 w-3 mr-1" />
-                            Confirmada
-                          </Badge>
-                        ) : (
-                          <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">
-                            <Clock className="h-3 w-3 mr-1" />
-                            Pendente
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {enrollment.tb_confirmacoes && enrollment.tb_confirmacoes.length > 0 ? (
-                          <div>
-                            <p className="text-sm font-medium">{enrollment.tb_confirmacoes[0].tb_turmas.designacao}</p>
-                            <p className="text-xs text-gray-500">{enrollment.tb_confirmacoes[0].tb_turmas.tb_classes.designacao}</p>
-                          </div>
-                        ) : (
-                          <span className="text-sm text-gray-400">Não atribuída</span>
-                        )}
+                        {getStatusBadge(matricula.codigoStatus)}
                       </TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>
@@ -377,14 +281,15 @@ export default function EnrollmentsListPage() {
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Ações</DropdownMenuLabel>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => router.push(`/admin/student-management/enrolls/edit/${enrollment.codigo}`)}>
+                            <DropdownMenuItem
+                              onClick={() => router.push(`/admin/student-management/enrolls/edit/${matricula.codigo}`)}
+                            >
                               <Edit className="mr-2 h-4 w-4" />
                               Editar
                             </DropdownMenuItem>
-                            <DropdownMenuSeparator />
                             <DropdownMenuItem 
-                              onClick={() => handleDeleteClick(enrollment)}
-                              className="text-red-600 focus:text-red-600 focus:bg-red-50"
+                              className="text-red-600"
+                              onClick={() => handleDelete(matricula)}
                             >
                               <Trash2 className="mr-2 h-4 w-4" />
                               Excluir
@@ -393,115 +298,74 @@ export default function EnrollmentsListPage() {
                         </DropdownMenu>
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
+                  ))}
+                </TableBody>
+              </Table>
 
-          {/* Paginação */}
-          {pagination && pagination.totalPages > 1 && (
-            <div className="flex items-center justify-between space-x-2 py-4">
-              <div className="text-sm text-gray-500">
-                Mostrando {((pagination.currentPage - 1) * pagination.itemsPerPage) + 1} a {Math.min(pagination.currentPage * pagination.itemsPerPage, pagination.totalItems)} de {pagination.totalItems} matrículas
-              </div>
-              <div className="flex items-center space-x-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                  disabled={currentPage === 1}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                  Anterior
-                </Button>
-                <div className="flex items-center space-x-1">
-                  {(() => {
-                    const maxPagesToShow = 5;
-                    const startPage = Math.max(1, currentPage - Math.floor(maxPagesToShow / 2));
-                    const endPage = Math.min(pagination.totalPages, startPage + maxPagesToShow - 1);
-                    const adjustedStartPage = Math.max(1, endPage - maxPagesToShow + 1);
-
-                    const pages = [];
-
-                    // Primeira página
-                    if (adjustedStartPage > 1) {
-                      pages.push(
-                        <Button
-                          key={1}
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setCurrentPage(1)}
-                        >
-                          1
-                        </Button>
-                      );
-                      if (adjustedStartPage > 2) {
-                        pages.push(<span key="ellipsis1" className="px-2">...</span>);
-                      }
-                    }
-
-                    // Páginas do meio
-                    for (let i = adjustedStartPage; i <= endPage; i++) {
-                      pages.push(
-                        <Button
-                          key={i}
-                          variant={currentPage === i ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => setCurrentPage(i)}
-                          className={currentPage === i ? "bg-[#182F59] hover:bg-[#1a3260]" : ""}
-                        >
-                          {i}
-                        </Button>
-                      );
-                    }
-
-                    // Última página
-                    if (endPage < pagination.totalPages) {
-                      if (endPage < pagination.totalPages - 1) {
-                        pages.push(<span key="ellipsis2" className="px-2">...</span>);
-                      }
-                      pages.push(
-                        <Button
-                          key={pagination.totalPages}
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setCurrentPage(pagination.totalPages)}
-                        >
-                          {pagination.totalPages}
-                        </Button>
-                      );
-                    }
-
-                    return pages;
-                  })()}
+              {/* Controles de Paginação */}
+              {pagination && pagination.totalPages > 1 && (
+                <div className="flex items-center justify-between mt-6">
+                  <p className="text-sm text-gray-700">
+                    Mostrando {((currentPage - 1) * itemsPerPage) + 1} a {Math.min(currentPage * itemsPerPage, pagination.totalItems)} de {pagination.totalItems} resultados
+                  </p>
+                  
+                  <div className="flex items-center space-x-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePageChange(currentPage - 1)}
+                      disabled={currentPage === 1 || loading}
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                      Anterior
+                    </Button>
+                    
+                    <span className="text-sm">
+                      Página {currentPage} de {pagination.totalPages}
+                    </span>
+                    
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePageChange(currentPage + 1)}
+                      disabled={currentPage === pagination.totalPages || loading}
+                    >
+                      Próxima
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, pagination.totalPages))}
-                  disabled={currentPage === pagination.totalPages || loading}
-                >
-                  Próximo
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
+              )}
+            </>
+          ) : (
+            <div className="text-center py-8 text-gray-500">
+              <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>Nenhuma matrícula encontrada</p>
+              <p className="text-sm">Clique em "Nova Matrícula" para adicionar a primeira matrícula</p>
             </div>
           )}
         </CardContent>
       </Card>
 
       {/* Modal de Confirmação de Exclusão */}
-      <ConfirmDeleteEnrollmentModal
-        open={deleteModalOpen}
-        onOpenChange={handleCloseDeleteModal}
-        onConfirm={handleConfirmDelete}
-        enrollment={enrollmentToDelete}
-        loading={deleteLoading}
-        error={deleteError}
-        deleteResult={deleteResult}
-      />
-
+      {selectedMatricula && (
+        <ConfirmDeleteEnrollmentModal
+          isOpen={showDeleteModal}
+          onClose={() => {
+            setShowDeleteModal(false);
+            setSelectedMatricula(null);
+          }}
+          onConfirm={handleConfirmDelete}
+          enrollment={{
+            codigo: selectedMatricula.codigo,
+            alunoNome: selectedMatricula.tb_alunos?.nome || 'N/A',
+            cursoNome: selectedMatricula.tb_cursos?.designacao || 'N/A',
+            dataMatricula: new Date(selectedMatricula.data_Matricula).toLocaleDateString('pt-BR'),
+            isLastEnrollment: false
+          }}
+          isDeleting={deleteLoading}
+        />
+      )}
     </div>
   );
 }

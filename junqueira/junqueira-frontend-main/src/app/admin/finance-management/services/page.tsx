@@ -53,7 +53,12 @@ import {
   Search,
   Loader2,
 } from 'lucide-react';
-import { useTiposServicos, useDeleteTipoServico, useRelatorioFinanceiro } from '@/hooks/useFinancialService';
+import { 
+  useFinanceServicesOptimized as useTiposServicos,
+  useCreateFinanceServiceOptimized as useCreateTipoServico,
+  useUpdateFinanceServiceOptimized as useUpdateTipoServico
+} from '@/hooks/useFinanceOptimized';
+import { useDeleteTipoServico, useRelatorioFinanceiro } from '@/hooks/useFinancialService';
 import { ITipoServicoFilter, TipoServicoEnum, StatusServicoEnum } from '@/types/financialService.types';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-toastify';
@@ -107,7 +112,7 @@ export default function ServicesPage() {
   }), [debouncedSearchTerm, tipoServicoFilter, statusFilter]);
 
   // Hooks da API - Carregar serviços com filtros
-  const { tiposServicos: allTiposServicos, loading, error, pagination, refetch } = useTiposServicos(currentPage, itemsPerPage, filters);
+  const { services: allTiposServicos, loading, error, pagination, refetch } = useTiposServicos(currentPage, itemsPerPage, debouncedSearchTerm);
   const { relatorio } = useRelatorioFinanceiro();
   const { deleteTipoServico } = useDeleteTipoServico();
 
@@ -468,7 +473,7 @@ export default function ServicesPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                  disabled={!pagination.hasPreviousPage}
+                  disabled={pagination.currentPage <= 1}
                 >
                   <ChevronLeft className="h-4 w-4" />
                   Anterior
@@ -539,7 +544,7 @@ export default function ServicesPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => setCurrentPage(prev => Math.min(prev + 1, pagination.totalPages))}
-                  disabled={!pagination.hasNextPage}
+                  disabled={pagination.currentPage >= pagination.totalPages}
                 >
                   Próximo
                   <ChevronRight className="h-4 w-4" />

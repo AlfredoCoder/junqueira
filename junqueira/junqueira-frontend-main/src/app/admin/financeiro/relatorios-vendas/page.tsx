@@ -21,7 +21,7 @@ import {
   Clock,
   BarChart3
 } from 'lucide-react';
-import { useRelatoriosVendas } from '@/hooks/useRelatoriosVendas';
+import { useRelatoriosVendasOptimized as useRelatoriosVendas } from '@/hooks/useRelatoriosVendasOptimized';
 
 const RelatoriosVendasPage = () => {
   const {
@@ -258,7 +258,10 @@ const RelatoriosVendasPage = () => {
     }
   };
 
-  const formatarMoeda = (valor: number) => {
+  const formatarMoeda = (valor: number | undefined | null) => {
+    if (valor === null || valor === undefined || isNaN(valor)) {
+      return '0,00';
+    }
     return valor.toLocaleString('pt-AO', { 
       minimumFractionDigits: 2,
       maximumFractionDigits: 2 

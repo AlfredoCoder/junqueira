@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -89,15 +89,16 @@ export default function AddTurmaPage() {
   const { anosLectivos, fetchAnosLectivos, isLoading: anosLoading, error: anosError } = useAnosLectivos();
   const { courses, loading: coursesLoading, error: coursesError, refetch: fetchCourses } = useAllCourses();
   
-  // Debug dos cursos
+  // Debug dos cursos (apenas em desenvolvimento)
   useEffect(() => {
-    console.log('📊 Estado dos cursos:', {
-      total: courses.length,
-      loading: coursesLoading,
-      error: coursesError,
-      cursos: courses.slice(0, 5).map(c => ({ codigo: c.codigo, nome: c.designacao }))
-    });
-  }, [courses, coursesLoading, coursesError]);
+    if (process.env.NODE_ENV === 'development') {
+      console.log('📊 Estado dos cursos:', {
+        total: courses.length,
+        loading: coursesLoading,
+        error: coursesError
+      });
+    }
+  }, [courses.length, coursesLoading, coursesError]);
 
   const {
     control,
@@ -119,19 +120,46 @@ export default function AddTurmaPage() {
   });
 
   useEffect(() => {
-    console.log('🔄 Carregando dados do formulário...');
-    fetchClasses(1, 100);
-    console.log('📚 Carregando cursos...');
-    fetchCourses();
-    fetchSalas(1, 100);
-    fetchPeriodos(1, 100);
-    fetchAnosLectivos(1, 100);
+    // Carregamento otimizado: dados essenciais primeiro
+    const loadEssentialData = async () => {
+      try {
+        // Dados mais importantes primeiro
+        await Promise.all([
+          fetchCourses(),
+          fetchClasses(1, 50) // Reduzir limite inicial
+        ]);
+        
+        // Dados secundários depois
+        setTimeout(() => {
+          fetchSalas(1, 50);
+          fetchPeriodos(1, 50);
+          fetchAnosLectivos(1, 50);
+        }, 100);
+      } catch (error) {
+        console.error('Erro ao carregar dados:', error);
+      }
+    };
+
+    loadEssentialData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  };
+  }, []);
+
+  // Memoizar dados filtrados para evitar re-computação
+  const availableCourses = useMemo(() => {
+    return courses.filter(course => course.codigo_Status === 1);
+  }, [courses]);
+
+  const availableClasses = useMemo(() => {
+    return classes; // Retornar todas as classes por enquanto
+  }, [classes]);
+
+  const availableSalas = useMemo(() => {
+    return salas; // Retornar todas as salas por enquanto
+  }, [salas]);
 
   const handleCancel = useCallback(() => {
     router.back();
-  }, []);
+  }, [router]);
   const onSubmit = async (data: ITurmaInput) => {
     try {
       await createTurma(data);

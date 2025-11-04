@@ -17,12 +17,12 @@ export class DashboardService {
         where: { codigo_Status: 1 }
       });
 
-      // Buscar contagem total de docentes
-      const totalTeachers = await prisma.tb_docente.count();
+      // Buscar contagem total de professores (usar tb_professores em vez de tb_docente)
+      const totalTeachers = await prisma.tb_professores.count();
 
-      // Buscar docentes ativos (status = 1)
-      const activeTeachers = await prisma.tb_docente.count({
-        where: { status: 1 }
+      // Buscar professores ativos (status = "Activo")
+      const activeTeachers = await prisma.tb_professores.count({
+        where: { status: "Activo" }
       });
 
       // Buscar receita total dos pagamentos
@@ -84,7 +84,7 @@ export class DashboardService {
 
       // Buscar totais atuais
       const totalStudents = await prisma.tb_alunos.count();
-      const totalTeachers = await prisma.tb_docente.count();
+      const totalTeachers = await prisma.tb_professores.count();
 
       // Gerar dados dos últimos 9 meses
       for (let i = 8; i >= 0; i--) {
@@ -184,16 +184,114 @@ export class DashboardService {
    */
   static async getGradeDistribution() {
     try {
-      // Como não existe uma tabela específica de avaliações/notas no schema,
-      // retornamos dados de exemplo baseados em padrões típicos
-      // Em uma implementação futura, isso deve ser conectado a uma tabela real de notas
-      
+      // Primeiro verificar se há dados de mediaTrimestre
+      const totalNotasMedia = await prisma.tb_notas_alunos.count({
+        where: {
+          mediaTrimestre: { not: null }
+        }
+      });
+
+      // Se não há médias calculadas, usar notas MAC como alternativa
+      if (totalNotasMedia === 0) {
+        const totalNotasMAC = await prisma.tb_notas_alunos.count({
+          where: {
+            notaMAC: { not: null }
+          }
+        });
+
+        if (totalNotasMAC > 0) {
+          // Usar notaMAC para distribuição
+          const notasA = await prisma.tb_notas_alunos.count({
+            where: { notaMAC: { gte: 17 } }
+          });
+          
+          const notasB = await prisma.tb_notas_alunos.count({
+            where: { notaMAC: { gte: 14, lt: 17 } }
+          });
+          
+          const notasC = await prisma.tb_notas_alunos.count({
+            where: { notaMAC: { gte: 10, lt: 14 } }
+          });
+          
+          const notasD = await prisma.tb_notas_alunos.count({
+            where: { notaMAC: { gte: 7, lt: 10 } }
+          });
+          
+          const notasF = await prisma.tb_notas_alunos.count({
+            where: { notaMAC: { not: null, lt: 7 } }
+          });
+
+          return [
+            { grade: 'A', count: notasA, percentage: ((notasA / totalNotasMAC) * 100).toFixed(1), color: '#10b981' },
+            { grade: 'B', count: notasB, percentage: ((notasB / totalNotasMAC) * 100).toFixed(1), color: '#06b6d4' },
+            { grade: 'C', count: notasC, percentage: ((notasC / totalNotasMAC) * 100).toFixed(1), color: '#f59e0b' },
+            { grade: 'D', count: notasD, percentage: ((notasD / totalNotasMAC) * 100).toFixed(1), color: '#f97316' },
+            { grade: 'F', count: notasF, percentage: ((notasF / totalNotasMAC) * 100).toFixed(1), color: '#ef4444' }
+          ];
+        }
+      } else {
+        // Usar mediaTrimestre para distribuição
+        const notasA = await prisma.tb_notas_alunos.count({
+          where: { mediaTrimestre: { gte: 17 } }
+        });
+        
+        const notasB = await prisma.tb_notas_alunos.count({
+          where: { mediaTrimestre: { gte: 14, lt: 17 } }
+        });
+        
+        const notasC = await prisma.tb_notas_alunos.count({
+          where: { mediaTrimestre: { gte: 10, lt: 14 } }
+        });
+        
+        const notasD = await prisma.tb_notas_alunos.count({
+          where: { mediaTrimestre: { gte: 7, lt: 10 } }
+        });
+        
+        const notasF = await prisma.tb_notas_alunos.count({
+          where: { mediaTrimestre: { not: null, lt: 7 } }
+        });
+
+        return [
+          { 
+            grade: 'A', 
+            count: notasA, 
+            percentage: ((notasA / totalNotasMedia) * 100).toFixed(1), 
+            color: '#10b981' 
+          },
+          { 
+            grade: 'B', 
+            count: notasB, 
+            percentage: ((notasB / totalNotasMedia) * 100).toFixed(1), 
+            color: '#06b6d4' 
+          },
+          { 
+            grade: 'C', 
+            count: notasC, 
+            percentage: ((notasC / totalNotasMedia) * 100).toFixed(1), 
+            color: '#f59e0b' 
+          },
+          { 
+            grade: 'D', 
+            count: notasD, 
+            percentage: ((notasD / totalNotasMedia) * 100).toFixed(1), 
+            color: '#f97316' 
+          },
+          { 
+            grade: 'F', 
+            count: notasF, 
+            percentage: ((notasF / totalNotasMedia) * 100).toFixed(1), 
+            color: '#ef4444' 
+          }
+        ];
+      }
+
+      // Se não há notas, retornar dados de exemplo
       return [
-        { grade: 'A', count: 145, percentage: '20.7', color: '#10b981' },
-        { grade: 'B', count: 230, percentage: '32.9', color: '#06b6d4' },
-        { grade: 'C', count: 180, percentage: '25.7', color: '#f59e0b' },
-        { grade: 'D', count: 95, percentage: '13.6', color: '#f97316' },
-        { grade: 'F', count: 45, percentage: '6.4', color: '#ef4444' }
+        { grade: 'A', count: 0, percentage: '0.0', color: '#10b981' },
+        { grade: 'B', count: 0, percentage: '0.0', color: '#06b6d4' },
+        { grade: 'C', count: 0, percentage: '0.0', color: '#f59e0b' },
+        { grade: 'D', count: 0, percentage: '0.0', color: '#f97316' },
+        { grade: 'F', count: 0, percentage: '0.0', color: '#ef4444' }
       ];
     } catch (error) {
       console.error('Erro ao buscar distribuição de notas:', error);

@@ -22,6 +22,7 @@ import {
   turmaFlexibleCreateSchema,
   gradeCurricularCreateSchema,
   gradeCurricularUpdateSchema,
+  gradeCurricularByTurmaSchema,
   idParamSchema,
   gradeByCursoClasseSchema,
   turmasByAnoLectivoSchema,
@@ -691,6 +692,22 @@ export class AcademicManagementController {
     }
   }
 
+  static async createGradeCurricularByTurma(req, res) {
+    try {
+      const validatedData = gradeCurricularByTurmaSchema.parse(req.body);
+
+      const gradeCurricular = await AcademicManagementService.createGradeCurricularByTurma(validatedData);
+      
+      res.status(201).json({
+        success: true,
+        message: gradeCurricular.message,
+        data: gradeCurricular.data,
+      });
+    } catch (error) {
+      handleControllerError(res, error, "Erro ao criar grade curricular", 400);
+    }
+  }
+
   static async updateGradeCurricular(req, res) {
     try {
       const { id } = idParamSchema.parse(req.params);
@@ -1043,6 +1060,137 @@ export class AcademicManagementController {
       });
     } catch (error) {
       handleControllerError(res, error, "Erro ao gerar relatório completo", 400);
+    }
+  }
+
+  /**
+   * Buscar alunos de uma turma específica
+   */
+  static async getAlunosByTurma(req, res) {
+    try {
+      const { id } = req.params;
+      const turmaId = parseInt(id);
+
+      if (!turmaId || isNaN(turmaId)) {
+        return res.status(400).json({
+          success: false,
+          message: 'ID da turma inválido'
+        });
+      }
+
+      const alunos = await AcademicManagementService.getAlunosByTurma(turmaId);
+      
+      res.json({
+        success: true,
+        message: `${alunos.length} alunos encontrados na turma`,
+        data: alunos
+      });
+    } catch (error) {
+      handleControllerError(res, error, "Erro ao buscar alunos da turma", 400);
+    }
+  }
+
+  // ========== SALAS - CRUD ==========
+
+  // Criar sala
+  static async createSala(req, res) {
+    try {
+      const { designacao } = req.body;
+
+      // Validações básicas
+      if (!designacao) {
+        return res.status(400).json({
+          success: false,
+          message: 'Designação é obrigatória'
+        });
+      }
+
+      const sala = await AcademicManagementService.createSala({ designacao });
+
+      res.status(201).json({
+        success: true,
+        message: 'Sala criada com sucesso',
+        data: sala
+      });
+    } catch (error) {
+      handleControllerError(res, error, "Erro ao criar sala", 400);
+    }
+  }
+
+  // Listar salas
+  static async getSalas(req, res) {
+    try {
+      const { page = 1, limit = 10, search = '' } = req.query;
+      
+      const result = await AcademicManagementService.getSalas({
+        page: parseInt(page),
+        limit: parseInt(limit),
+        search
+      });
+
+      res.json({
+        success: true,
+        message: 'Salas encontradas',
+        data: result.data,
+        pagination: result.pagination
+      });
+    } catch (error) {
+      handleControllerError(res, error, "Erro ao buscar salas", 400);
+    }
+  }
+
+  // Buscar sala por ID
+  static async getSalaById(req, res) {
+    try {
+      const { id } = req.params;
+      const sala = await AcademicManagementService.getSalaById(parseInt(id));
+
+      if (!sala) {
+        return res.status(404).json({
+          success: false,
+          message: 'Sala não encontrada'
+        });
+      }
+
+      res.json({
+        success: true,
+        data: sala
+      });
+    } catch (error) {
+      handleControllerError(res, error, "Erro ao buscar sala", 400);
+    }
+  }
+
+  // Atualizar sala
+  static async updateSala(req, res) {
+    try {
+      const { id } = req.params;
+      const { designacao } = req.body;
+
+      const sala = await AcademicManagementService.updateSala(parseInt(id), { designacao });
+
+      res.json({
+        success: true,
+        message: 'Sala atualizada com sucesso',
+        data: sala
+      });
+    } catch (error) {
+      handleControllerError(res, error, "Erro ao atualizar sala", 400);
+    }
+  }
+
+  // Excluir sala
+  static async deleteSala(req, res) {
+    try {
+      const { id } = req.params;
+      await AcademicManagementService.deleteSala(parseInt(id));
+
+      res.json({
+        success: true,
+        message: 'Sala excluída com sucesso'
+      });
+    } catch (error) {
+      handleControllerError(res, error, "Erro ao excluir sala", 400);
     }
   }
 }

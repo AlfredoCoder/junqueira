@@ -1930,7 +1930,7 @@ router.delete('/turmas/:id', AcademicManagementController.deleteTurma);
  *             schema:
  *               $ref: '#/components/schemas/ApiError'
  */
-router.post('/grade-curricular', AcademicManagementController.createGradeCurricular);
+router.post('/grade-curricular', AcademicManagementController.createGradeCurricularByTurma);
 
 /**
  * @swagger
@@ -2520,5 +2520,28 @@ router.post('/turmas/batch', AcademicManagementController.createMultipleTurmas);
  *         description: Erro interno do servidor
  */
 router.get('/relatorio-turmas-completo', AcademicManagementController.getRelatorioCompletoTurmas);
+
+/**
+ * @swagger
+ * /api/academic-management/turmas/{id}/alunos:
+ *   get:
+ *     summary: Buscar alunos de uma turma específica
+ *     tags: [Academic Management]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: ID da turma
+ *     responses:
+ *       200:
+ *         description: Lista de alunos da turma
+ *       404:
+ *         description: Turma não encontrada
+ *       500:
+ *         description: Erro interno do servidor
+ */
+router.get('/turmas/:id/alunos', AcademicManagementController.getAlunosByTurma);
 
 export default router;

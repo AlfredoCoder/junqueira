@@ -1,10 +1,18 @@
 export interface ISalaInput {
   designacao: string
+  capacidade?: number
+  localizacao?: string
+  status?: number
+  observacoes?: string
 }
 
 export interface ISala {
   codigo: number
   designacao: string
+  capacidade?: number
+  localizacao?: string
+  status?: number
+  observacoes?: string
 }
 
 export interface IPagination {

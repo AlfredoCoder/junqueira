@@ -246,8 +246,8 @@ export class StudentManagementController {
           });
         }
         
-        // Obter codigo_Utilizador do usuário logado ou usar valor padrão (1) para desenvolvimento
-        const codigo_Utilizador = req.user?.id || 1;
+        // Obter codigo_Utilizador do usuário logado ou usar valor padrão (2 = admin) para desenvolvimento
+        const codigo_Utilizador = req.user?.id || 2;
 
         // Criar aluno com encarregado
         const aluno = await StudentManagementService.createAlunoComEncarregado(

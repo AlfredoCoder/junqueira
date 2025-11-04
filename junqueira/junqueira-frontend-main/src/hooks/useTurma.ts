@@ -299,10 +299,10 @@ export const useTurmaManagerPaginated = () => {
     return () => clearTimeout(timer)
   }, [searchTerm])
 
-  // Effect para carregar dados quando parâmetros mudarem
+  // Effect para carregar dados quando parâmetros mudarem - otimizado
   useEffect(() => {
     fetchTurmas(currentPage, limit, debouncedSearch)
-  }, [currentPage, limit, debouncedSearch, fetchTurmas])
+  }, [currentPage, limit, debouncedSearch]) // Removido fetchTurmas das dependências
 
   const handleSearch = useCallback((term: string) => {
     setSearchTerm(term)

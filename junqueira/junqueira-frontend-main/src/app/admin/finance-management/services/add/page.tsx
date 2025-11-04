@@ -12,14 +12,16 @@ import {
 import {
   ArrowLeft,
   Save,
-  X,
   Briefcase,
   DollarSign,
   Calendar,
-  Settings
+  Settings,
+  X
 } from 'lucide-react';
-import { useCreateTipoServico, useMoedas, useCategorias } from '@/hooks/useFinancialService';
-import { ITipoServicoInput } from '@/types/financialService.types';
+import { useMoedas } from '@/hooks/useMoedas';
+import { useCategorias } from '@/hooks/useCategorias';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useCreateTipoServico, ITipoServicoInput } from '@/hooks/useCreateTipoServico';
 import { toast } from 'react-toastify';
 
 export default function AddService() {
@@ -28,13 +30,14 @@ export default function AddService() {
   // Hooks da API
   const { createTipoServico, loading: creating, error: createError } = useCreateTipoServico();
   const { moedas, loading: moedasLoading } = useMoedas(1, 100);
-  const { categorias, loading: categoriasLoading } = useCategorias(1, 100);
+  const { categorias, loading: categoriasLoading } = useCategorias();
+  const { codigo_Utilizador: currentUserId } = useCurrentUser();
   
   const [formData, setFormData] = useState<ITipoServicoInput>({
     designacao: '',
     preco: 0,
     descricao: '',
-    codigo_Utilizador: 1, // Será obtido do contexto do usuário
+    codigo_Utilizador: currentUserId || 1, // Usar utilizador atual ou fallback
     codigo_Moeda: 1, // Padrão AOA
     tipoServico: 'Propina',
     status: 'Activo',

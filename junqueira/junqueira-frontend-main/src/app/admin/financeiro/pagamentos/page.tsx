@@ -28,7 +28,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useStudentsConfirmed, useStudentFinancialData, usePaymentsList, useGenerateInvoicePDF } from '@/hooks/usePayments';
+import { 
+  useStudentsConfirmedOptimized as useStudentsConfirmed,
+  useStudentFinancialDataOptimized as useStudentFinancialData,
+  usePaymentsListOptimized as usePaymentsList,
+  useGenerateInvoicePDFOptimized as useGenerateInvoicePDF
+} from '@/hooks/usePaymentsOptimized';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useAllTurmas } from '@/hooks/useTurma';
 import { useAllCourses } from '@/hooks/useCourse';
@@ -176,6 +181,12 @@ const PagamentosPage = () => {
       return;
     }
     
+    const filters = {
+      search: debouncedPaymentsSearch || undefined,
+      status: selectedTipoServico !== 'all' ? selectedTipoServico : undefined
+    };
+    
+    fetchPayments(paymentsCurrentPage, 10, filters);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paymentsCurrentPage, debouncedPaymentsSearch, selectedTipoServico]);
 

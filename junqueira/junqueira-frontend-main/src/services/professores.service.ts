@@ -14,7 +14,7 @@ import {
 // ===============================================================
 
 export class ProfessoresService {
-  private static baseUrl = '/professores';
+  private static baseUrl = '/api/professores';
 
   /**
    * Listar professores com filtros e paginação

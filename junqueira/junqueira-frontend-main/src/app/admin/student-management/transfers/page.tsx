@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useDebounce } from '@/hooks/useDebounce';
 import { WelcomeHeader } from '@/components/dashboard';
 import { 
   Plus, 
@@ -16,7 +18,9 @@ import {
   User,
   Eye,
   Edit,
-  Trash2
+  Trash2,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 
 interface Transfer {
@@ -35,7 +39,13 @@ export default function TransfersPage() {
   const [loading, setLoading] = useState(true);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage] = useState(10);
   const [error, setError] = useState<string | null>(null);
+  
+  // Debounce para busca
+  const debouncedSearchTerm = useDebounce(searchTerm, 500);
 
   // Carregar dados reais
   const loadTransfers = useCallback(async () => {

@@ -24,8 +24,14 @@ import dashboardRoutes from './routes/dashboard.routes.js';
 import professoresRoutes from './routes/professores.routes.js';
 import notasRoutes from './routes/notas.routes.js';
 import turmasRoutes from './routes/turmas.routes.js';
+import periodosLancamentoRoutes from './routes/periodos-lancamento.routes.js';
+import professorRoutes from './routes/professor.routes.js';
 import professorAtribuicoesRoutes from './routes/professor-atribuicoes.routes.js';
 import gradeCurricularRoutes from './routes/grade-curricular.routes.js';
+import seedRoutes from './routes/seed.routes.js';
+import trimestresRoutes from './routes/trimestres.routes.js';
+import academicManagementImplRoutes from './routes/academic-management-impl.routes.js';
+import alunoRoutes from './routes/aluno.routes.js';
 
 // Importar Swagger
 import { swaggerDocs } from './config/swagger.js';
@@ -69,6 +75,8 @@ app.get('/', (req, res) => {
       professores: '/api/professores',
       notas: '/api/notas',
       turmas: '/api/turmas',
+      periodosLancamento: '/api/periodos-lancamento',
+      professor: '/api/professor',
       docs: '/api/docs'
     }
   });
@@ -102,8 +110,15 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/professores', professoresRoutes);
 app.use('/api/notas', notasRoutes);
 app.use('/api/turmas', turmasRoutes);
+app.use('/api/periodos-lancamento', periodosLancamentoRoutes);
+app.use('/api/professor', professorRoutes);
 app.use('/api', professorAtribuicoesRoutes);
 app.use('/api/grade-curricular', gradeCurricularRoutes);
+app.use('/api/academic-management/grade-curricular', gradeCurricularRoutes);
+app.use('/api/seed', seedRoutes);
+app.use('/api/academic-evaluation/trimestres', trimestresRoutes);
+app.use('/api/academic-management', academicManagementImplRoutes);
+app.use('/api/aluno', alunoRoutes);
 
 // Documentação Swagger
 swaggerDocs(app);

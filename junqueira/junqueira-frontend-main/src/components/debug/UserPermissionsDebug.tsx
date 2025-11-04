@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { CheckCircle, XCircle, User, Shield } from 'lucide-react';
 
 export function UserPermissionsDebug() {
-  const { permissions, user, userType, hasFullAccess } = usePermissions();
+  const { permissions, canAccess, user, userInfo, userType, hasFullAccess, loading } = usePermissions();
 
   if (!user) {
     return (
@@ -21,16 +21,32 @@ export function UserPermissionsDebug() {
     );
   }
 
+  if (loading) {
+    return (
+      <Card className="w-full max-w-2xl">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Shield className="h-5 w-5" />
+            Carregando permissões...
+          </CardTitle>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  // Usar o novo sistema de permissões
   const permissionItems = [
-    { key: 'canAccessStudentManagement', label: 'Gestão de Alunos' },
-    { key: 'canAccessAcademicManagement', label: 'Gestão Acadêmica' },
-    { key: 'canAccessFinancial', label: 'Financeiro (Geral)' },
-    { key: 'canAccessPayments', label: 'Pagamentos' },
-    { key: 'canAccessInvoices', label: 'Faturas' },
-    { key: 'canAccessFinancialReports', label: 'Relatórios Financeiros' },
-    { key: 'canAccessSAFT', label: 'SAFT' },
-    { key: 'canAccessReports', label: 'Relatórios' },
-    { key: 'canAccessSettings', label: 'Configurações' },
+    { key: 'dashboard', label: 'Dashboard', check: () => canAccess.dashboard() },
+    { key: 'gestaoAlunos', label: 'Gestão de Alunos', check: () => canAccess.gestaoAlunos() },
+    { key: 'gestaoAcademica', label: 'Gestão Acadêmica', check: () => canAccess.gestaoAcademica() },
+    { key: 'lancamentoNotas', label: 'Lançamento de Notas', check: () => canAccess.lancamentoNotas() },
+    { key: 'visualizarNotas', label: 'Visualizar Notas', check: () => canAccess.visualizarNotas() },
+    { key: 'professores', label: 'Gestão de Professores', check: () => canAccess.professores() },
+    { key: 'financeiro', label: 'Financeiro (Geral)', check: () => canAccess.financeiro() },
+    { key: 'pagamentos', label: 'Pagamentos', check: () => canAccess.pagamentos() },
+    { key: 'relatoriosFinanceiros', label: 'Relatórios Financeiros', check: () => canAccess.relatoriosFinanceiros() },
+    { key: 'configuracoes', label: 'Configurações', check: () => canAccess.configuracoes() },
+    { key: 'usuarios', label: 'Gerenciar Usuários', check: () => canAccess.usuarios() },
   ];
 
   return (
@@ -47,24 +63,46 @@ export function UserPermissionsDebug() {
           <h3 className="font-semibold mb-2">Informações do Usuário</h3>
           <div className="space-y-1 text-sm ultra-fast-fade">
             <p><strong>Nome:</strong> {user.nome}</p>
-            <p><strong>Username:</strong> {user.username}</p>
-            <p><strong>Tipo:</strong> {user.tipo}</p>
-            <p><strong>Designação:</strong> {user.tipoDesignacao}</p>
-            <p><strong>Status:</strong> {user.estadoActual}</p>
+            <p><strong>Username:</strong> {(user as any).user || (user as any).username}</p>
+            <p><strong>Tipo:</strong> {userInfo?.tipo || (user as any).tipo}</p>
+            <p><strong>ID:</strong> {(user as any).codigo || (user as any).id}</p>
           </div>
-          <div className="mt-2">
+          <div className="mt-2 space-x-2">
             <Badge variant={hasFullAccess ? "default" : "secondary"}>
-              {hasFullAccess ? "Acesso Total" : `Acesso Limitado (${userType})`}
+              {hasFullAccess ? "Acesso Total" : `Acesso Limitado`}
             </Badge>
+            {userInfo && (
+              <>
+                {userInfo.isAdmin && <Badge variant="destructive">Admin</Badge>}
+                {userInfo.isProfessor && <Badge variant="outline">Professor</Badge>}
+                {userInfo.isAluno && <Badge variant="outline">Aluno</Badge>}
+                {userInfo.isSecretaria && <Badge variant="outline">Secretária</Badge>}
+                {userInfo.isDiretor && <Badge variant="outline">Diretor</Badge>}
+              </>
+            )}
           </div>
         </div>
 
+        {/* Permissões do sistema integrado */}
+        {permissions && (
+          <div className="p-4 bg-blue-50 rounded-lg">
+            <h3 className="font-semibold mb-2">Permissões Brutas (Sistema Integrado)</h3>
+            <div className="text-xs space-y-1">
+              {Object.entries(permissions).map(([modulo, acoes]) => (
+                <div key={modulo}>
+                  <strong>{modulo}:</strong> [{Array.isArray(acoes) ? acoes.join(', ') : 'N/A'}]
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Lista de permissões */}
         <div>
-          <h3 className="font-semibold mb-3">Permissões Detalhadas</h3>
+          <h3 className="font-semibold mb-3">Permissões Funcionais</h3>
           <div className="grid grid-cols-1 gap-2">
-            {permissionItems.map(({ key, label }) => {
-              const hasPermission = permissions[key as keyof typeof permissions];
+            {permissionItems.map(({ key, label, check }) => {
+              const hasPermission = check();
               return (
                 <div
                   key={key}

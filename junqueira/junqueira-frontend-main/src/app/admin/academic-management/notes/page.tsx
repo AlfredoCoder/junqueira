@@ -2,14 +2,14 @@
 
 import React, { useCallback, useState } from 'react';
 import { 
-  useTrimestres, 
-  useTiposNota, 
-  useRelatorioAvaliacao,
-  useDeleteTrimestre,
-  useDeleteTipoNota,
-  useCreateTrimestre,
-  useCreateTipoNota
-} from '@/hooks/useAcademicEvaluation';
+  useTrimestresOptimized as useTrimestres, 
+  useTiposNotaOptimized as useTiposNota, 
+  useRelatorioAvaliacaoOptimized as useRelatorioAvaliacao,
+  useDeleteTrimestreOptimized as useDeleteTrimestre,
+  useDeleteTipoNotaOptimized as useDeleteTipoNota,
+  useCreateTrimestreOptimized as useCreateTrimestre,
+  useCreateTipoNotaOptimized as useCreateTipoNota
+} from '@/hooks/useAcademicEvaluationOptimized';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -77,9 +77,7 @@ export default function NotesPage() {
   
   // Estados dos formulários
   const [trimestreForm, setTrimestreForm] = useState({
-    designacao: '',
-    dataInicio: '',
-    dataFim: ''
+    designacao: ''
   });
   
   const [tipoNotaForm, setTipoNotaForm] = useState({
@@ -116,12 +114,10 @@ export default function NotesPage() {
   const handleCreateTrimestre = async () => {
     try {
       await createTrimestre({
-        designacao: trimestreForm.designacao,
-        dataInicio: trimestreForm.dataInicio,
-        dataFim: trimestreForm.dataFim
+        designacao: trimestreForm.designacao
       });
       setShowCreateTrimestreModal(false);
-      setTrimestreForm({ designacao: '', dataInicio: '', dataFim: '' });
+      setTrimestreForm({ designacao: '' });
       // Recarregar dados seria feito aqui se necessário
     } catch (error) {
       // console.error('Erro ao criar trimestre:', error);
@@ -130,7 +126,7 @@ export default function NotesPage() {
 
   const handleCancelCreateTrimestre = useCallback(() => {
     setShowCreateTrimestreModal(false);
-    setTrimestreForm({ designacao: '', dataInicio: '', dataFim: '' });
+    setTrimestreForm({ designacao: '' });
   }, []);
   // Funções para gerenciar criação de tipo de nota
   const handleCreateTipoNota = async () => {
@@ -253,7 +249,13 @@ export default function NotesPage() {
               <Calendar className="h-5 w-5 text-[#F9CD1D]" />
               <span>Trimestres Acadêmicos</span>
             </CardTitle>
-
+            <Button 
+              onClick={() => setShowCreateTrimestreModal(true)}
+              className="bg-[#F9CD1D] hover:bg-[#F9CD1D]/90 text-black"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Novo Trimestre
+            </Button>
           </CardHeader>
           <CardContent>
             {trimestres && trimestres.length > 0 ? (
@@ -390,26 +392,6 @@ export default function NotesPage() {
               />
             </div>
             
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="trimestre-inicio">Data Início</Label>
-                <Input
-                  id="trimestre-inicio"
-                  type="date"
-                  value={trimestreForm.dataInicio}
-                  onChange={(e) => setTrimestreForm(prev => ({ ...prev, dataInicio: e.target.value }))}
-                />
-              </div>
-              <div>
-                <Label htmlFor="trimestre-fim">Data Fim</Label>
-                <Input
-                  id="trimestre-fim"
-                  type="date"
-                  value={trimestreForm.dataFim}
-                  onChange={(e) => setTrimestreForm(prev => ({ ...prev, dataFim: e.target.value }))}
-                />
-              </div>
-            </div>
           </div>
 
           <DialogFooter>

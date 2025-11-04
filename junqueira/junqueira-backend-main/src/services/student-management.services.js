@@ -573,11 +573,10 @@ export class StudentManagementService {
         // Remover campos que não existem na tabela tb_alunos (usados apenas no frontend)
         delete alunoData.provincia;
         delete alunoData.municipio;
-        delete alunoData.codigo_Utilizador; // Este campo já será adicionado abaixo
         
         // Adicionar referências
         alunoData.codigo_Encarregado = encarregado.codigo;
-        alunoData.codigo_Utilizador = codigo_Utilizador;
+        alunoData.codigo_Utilizador = codigo_Utilizador; // Valor temporário, será atualizado após criar usuário
 
         // Limpar dados de texto
         if (alunoData.nome) alunoData.nome = alunoData.nome.trim();
@@ -613,6 +612,30 @@ export class StudentManagementService {
                 }
               }
             },
+            tb_tipo_documento: true
+          }
+        });
+
+        // 4. Criar usuário automaticamente para o aluno (sistema integrado)
+        const { UserService } = await import('./userService.js');
+        const usuarioAluno = await UserService.criarUsuarioParaAluno(aluno, tx);
+
+        // 5. Retornar aluno com dados do usuário
+        const alunoCompleto = await tx.tb_alunos.findUnique({
+          where: { codigo: aluno.codigo },
+          include: {
+            tb_encarregados: {
+              include: {
+                tb_profissao: true,
+                tb_utilizadores: {
+                  select: {
+                    codigo: true,
+                    nome: true,
+                    user: true
+                  }
+                }
+              }
+            },
             tb_utilizadores: {
               select: {
                 codigo: true,
@@ -624,7 +647,7 @@ export class StudentManagementService {
           }
         });
 
-        return aluno;
+        return alunoCompleto;
       });
 
       return result;

@@ -1,43 +1,201 @@
-import { useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import useAuth from './useAuth';
-import { getUserPermissions, canAccessRoute, shouldShowMenuItem, UserPermissions } from '@/utils/permissions.utils';
+import authService from '@/services/auth.service';
+
+// Definição das permissões baseada no sistema integrado
+export interface IntegratedPermissions {
+  dashboard: string[];
+  gestaoAcademica: string[];
+  gestaoAlunos: string[];
+  professores: string[];
+  financeiro: string[];
+  configuracoes: string[];
+  usuarios: string[];
+  perfil?: string[]; // ✅ Campo perfil opcional
+  periodosLancamento?: string[]; // ✅ Períodos de lançamento opcional
+}
 
 export function usePermissions() {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const [permissions, setPermissions] = useState<IntegratedPermissions | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const permissions = useMemo((): UserPermissions => {
-    if (!user) {
-      // Usuário não autenticado - sem permissões
-      return {
-        canAccessStudentManagement: false,
-        canAccessAcademicManagement: false,
-        canAccessFinancial: false,
-        canAccessReports: false,
-        canAccessSettings: false,
-        canAccessPayments: false,
-        canAccessInvoices: false,
-        canAccessFinancialReports: false,
-        canAccessSAFT: false,
-        canAccessFinancialSettings: false,
-      };
-    }
+  // Buscar permissões do servidor
+  useEffect(() => {
+    const fetchPermissions = async () => {
+      if (!isAuthenticated || !user) {
+        setPermissions(null);
+        return;
+      }
 
-    return getUserPermissions(user.tipo, user.tipoDesignacao);
+      try {
+        setLoading(true);
+        const response = await authService.integratedGetPermissions();
+        
+        if (response.success && response.data) {
+          setPermissions(response.data.permissoes);
+        }
+      } catch (error) {
+        console.error('Erro ao buscar permissões:', error);
+        setPermissions(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchPermissions();
+  }, [isAuthenticated, user]);
+
+  // Informações do usuário (precisa vir antes de canAccess)
+  const userInfo = useMemo(() => {
+    if (!user) return null;
+    
+    const tipoStr = String(user.tipo || user.tipoDesignacao || '');
+    
+    return {
+      tipo: tipoStr,
+      isAdmin: tipoStr === 'Administrador',
+      isProfessor: tipoStr === 'Professor',
+      isAluno: tipoStr === 'Aluno',
+      isSecretaria: tipoStr === 'Secretaria',
+      isDiretor: tipoStr === 'Diretor',
+      hasFullAccess: tipoStr === 'Administrador'
+    };
   }, [user]);
 
+  // Funções de verificação de permissão
+  const hasPermission = useMemo(() => {
+    return (modulo: keyof IntegratedPermissions, acao: string): boolean => {
+      if (!permissions || !permissions[modulo]) return false;
+      return permissions[modulo].includes(acao);
+    };
+  }, [permissions]);
+
   const canAccess = useMemo(() => ({
-    route: (path: string) => canAccessRoute(path, permissions),
-    menuItem: (menuPath: string) => shouldShowMenuItem(menuPath, permissions),
-  }), [permissions]);
+    // Verificação de rota (compatibilidade com código existente)
+    route: (path: string): boolean => {
+      if (!permissions || !userInfo) return false;
+      
+      // Mapeamento de rotas para permissões
+      if (path.includes('/admin/dashboard')) {
+        return hasPermission('dashboard', 'view');
+      }
+      if (path.includes('/admin/student-management')) {
+        return hasPermission('gestaoAlunos', 'view');
+      }
+      if (path.includes('/admin/teacher-management')) {
+        if (path.includes('/notas')) {
+          return hasPermission('gestaoAcademica', 'lancamentoNotas') || hasPermission('gestaoAcademica', 'visualizarNotas');
+        }
+        return hasPermission('professores', 'view') || hasPermission('gestaoAcademica', 'view');
+      }
+      if (path.includes('/admin/financeiro')) {
+        return hasPermission('financeiro', 'view') || hasPermission('financeiro', 'pagamentos');
+      }
+      if (path.includes('/admin/configuracoes')) {
+        return hasPermission('configuracoes', 'view');
+      }
+      if (path.includes('/admin/perfil')) {
+        return hasPermission('perfil', 'view');
+      }
+      if (path.includes('/admin/settings-management/periodos-lancamento') || path.includes('periodos-lancamento')) {
+        return hasPermission('periodosLancamento', 'view') || hasPermission('configuracoes', 'view');
+      }
+      
+      // Para administradores, permitir acesso a todas as rotas admin
+      if (userInfo.isAdmin) {
+        return true;
+      }
+      
+      // Rota padrão admin - verificar se tem pelo menos uma permissão
+      if (path === '/admin' || path === '/admin/') {
+        return hasPermission('dashboard', 'view') || 
+               hasPermission('gestaoAlunos', 'view') || 
+               hasPermission('gestaoAcademica', 'view') ||
+               hasPermission('gestaoAcademica', 'lancamentoNotas') ||
+               hasPermission('gestaoAcademica', 'visualizarNotas') ||
+               hasPermission('professores', 'view') ||
+               hasPermission('financeiro', 'view') ||
+               hasPermission('financeiro', 'pagamentos');
+      }
+      
+      return false;
+    },
+    
+    // Verificação de menu (compatibilidade)
+    menuItem: (menuPath: string): boolean => {
+      // Implementação direta para evitar referência circular
+      if (!permissions || !userInfo) return false;
+      
+      // Usar a mesma lógica da função route
+      if (menuPath.includes('/admin/dashboard')) {
+        return hasPermission('dashboard', 'view');
+      }
+      if (menuPath.includes('/admin/student-management')) {
+        return hasPermission('gestaoAlunos', 'view');
+      }
+      if (menuPath.includes('/admin/teacher-management')) {
+        if (menuPath.includes('/notas')) {
+          return hasPermission('gestaoAcademica', 'lancamentoNotas') || hasPermission('gestaoAcademica', 'visualizarNotas');
+        }
+        return hasPermission('professores', 'view') || hasPermission('gestaoAcademica', 'view');
+      }
+      if (menuPath.includes('/admin/financeiro')) {
+        return hasPermission('financeiro', 'view') || hasPermission('financeiro', 'pagamentos');
+      }
+      if (menuPath.includes('/admin/configuracoes')) {
+        return hasPermission('configuracoes', 'view');
+      }
+      if (menuPath.includes('/admin/perfil')) {
+        return hasPermission('perfil', 'view');
+      }
+      if (menuPath.includes('/admin/settings-management/periodos-lancamento') || menuPath.includes('periodos-lancamento')) {
+        return hasPermission('periodosLancamento', 'view') || hasPermission('configuracoes', 'view');
+      }
+      
+      if (userInfo.isAdmin) {
+        return true;
+      }
+      
+      return false;
+    },
+    
+    // Dashboard
+    dashboard: () => hasPermission('dashboard', 'view'),
+    
+    // Gestão Acadêmica
+    gestaoAcademica: () => hasPermission('gestaoAcademica', 'view'),
+    lancamentoNotas: () => hasPermission('gestaoAcademica', 'lancamentoNotas'),
+    visualizarNotas: () => hasPermission('gestaoAcademica', 'visualizarNotas'),
+    
+    // Gestão de Alunos
+    gestaoAlunos: () => hasPermission('gestaoAlunos', 'view'),
+    criarAluno: () => hasPermission('gestaoAlunos', 'create'),
+    editarAluno: () => hasPermission('gestaoAlunos', 'edit'),
+    
+    // Professores
+    professores: () => hasPermission('professores', 'view'),
+    criarProfessor: () => hasPermission('professores', 'create'),
+    
+    // Financeiro
+    financeiro: () => hasPermission('financeiro', 'view'),
+    pagamentos: () => hasPermission('financeiro', 'pagamentos'),
+    relatoriosFinanceiros: () => hasPermission('financeiro', 'relatorios'),
+    configuracoes: () => hasPermission('configuracoes', 'view'),
+    usuarios: () => hasPermission('usuarios', 'view'),
+    perfil: () => hasPermission('perfil', 'view'),
+    periodosLancamento: () => hasPermission('periodosLancamento', 'view'),
+  }), [hasPermission, permissions, userInfo]);
 
   return {
     permissions,
+    loading,
     canAccess,
+    userInfo,
     user,
-    userType: user?.tipoDesignacao?.toLowerCase() || 'unknown',
-    isAdmin: user?.tipoDesignacao?.toLowerCase() === 'administrador',
-    isChefe: user?.tipoDesignacao?.toLowerCase() === 'chefe de secretaria',
-    hasFullAccess: user?.tipoDesignacao?.toLowerCase() === 'administrador' || 
-                   user?.tipoDesignacao?.toLowerCase() === 'chefe de secretaria',
+    // Compatibilidade com código antigo
+    userType: userInfo?.tipo ? String(userInfo.tipo).toLowerCase() : 'unknown',
+    isAdmin: userInfo?.isAdmin || false,
+    hasFullAccess: userInfo?.hasFullAccess || false,
   };
 }

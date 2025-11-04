@@ -103,6 +103,16 @@ export default function AddEnrollmentPage() {
 
   // Handler para submissão do formulário
   const onSubmit = async (data: MatriculaFormData) => {
+    if (!selectedStudent) {
+      console.error('Nenhum estudante selecionado');
+      return;
+    }
+
+    const codigoUtilizador = selectedStudent.codigo_Utilizador || selectedStudent.tb_utilizadores?.codigo;
+    if (!codigoUtilizador) {
+      console.error('Código de utilizador não encontrado para o estudante');
+      return;
+    }
 
     const dataMatricula = new Date(data.data_Matricula + 'T00:00:00.000Z').toISOString();
 
@@ -110,7 +120,7 @@ export default function AddEnrollmentPage() {
       codigo_Aluno: parseInt(data.codigo_Aluno),
       codigo_Curso: parseInt(data.codigo_Curso),
       data_Matricula: dataMatricula,
-      codigo_Utilizador: 49, // Usando usuário existente (Emanuel Malungo224)
+      codigo_Utilizador: codigoUtilizador,
       codigoStatus: parseInt(data.codigoStatus)
     };
 

@@ -450,6 +450,28 @@ export const gradeCurricularCreateSchema = z.object({
 
 export const gradeCurricularUpdateSchema = gradeCurricularCreateSchema.partial();
 
+// Schema para criação de grade curricular por turma
+export const gradeCurricularByTurmaSchema = z.object({
+  turmaId: z
+    .union([
+      z.string().transform(val => parseInt(val)),
+      z.number().int()
+    ])
+    .refine(val => Number.isInteger(val) && val > 0, {
+      message: "ID da turma deve ser um número inteiro positivo"
+    }),
+  disciplinas: z
+    .array(
+      z.union([
+        z.string().transform(val => parseInt(val)),
+        z.number().int()
+      ]).refine(val => Number.isInteger(val) && val > 0, {
+        message: "ID da disciplina deve ser um número inteiro positivo"
+      })
+    )
+    .min(1, { message: "Pelo menos uma disciplina deve ser selecionada" })
+}).strict();
+
 // ===============================
 // VALIDAÇÃO DE ID PARA PARÂMETROS DE ROTA
 // ===============================
@@ -553,6 +575,7 @@ export default {
   turmaFlexibleCreateSchema,
   gradeCurricularCreateSchema,
   gradeCurricularUpdateSchema,
+  gradeCurricularByTurmaSchema,
   idParamSchema,
   gradeByCursoClasseSchema,
   turmasByAnoLectivoSchema,

@@ -38,7 +38,7 @@ export default function EditService() {
     designacao: '',
     preco: 0,
     descricao: '',
-    codigo_Utilizador: 1,
+    codigo_Utilizador: 1, // Será atualizado quando carregar o serviço
     codigo_Moeda: 1,
     tipoServico: 'Propina',
     status: 'Activo',

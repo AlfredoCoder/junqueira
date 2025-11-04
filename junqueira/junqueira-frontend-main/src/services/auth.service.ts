@@ -147,6 +147,88 @@ export default class authService {
     }
 
     // ===============================
+    // MÉTODOS PARA SISTEMA INTEGRADO
+    // ===============================
+
+    static async integratedLogin(credentials: { username: string; password: string }): Promise<AuthResponse<any>> {
+        try {
+            const response = await api.post("/api/auth/integrated/login", credentials);
+            
+            // Salvar token e dados do usuário no localStorage
+            if (response.data.success && response.data.data.token) {
+                localStorage.setItem('token', response.data.data.token);
+                localStorage.setItem('user', JSON.stringify(response.data.data.usuario));
+                localStorage.setItem('userType', response.data.data.dadosEspecificos.tipo);
+                localStorage.setItem('specificData', JSON.stringify(response.data.data.dadosEspecificos.dados));
+                toast.success(response.data.message || 'Login realizado com sucesso!');
+            }
+            
+            return response.data;
+        } catch (error: any) {
+            const errorMessage = error?.response?.data?.message || error?.message || 'Erro ao fazer login';
+            toast.error(errorMessage);
+            throw error;
+        }
+    }
+
+    static async integratedLogout(): Promise<AuthResponse> {
+        try {
+            const user = this.getStoredUser();
+            const response = await api.post("/api/auth/integrated/logout", {
+                codigo: user?.codigo || user?.id
+            });
+            
+            // Limpar dados do localStorage
+            this.clearSession();
+            
+            return response.data;
+        } catch (error: any) {
+            const errorMessage = error?.response?.data?.message || error?.message || 'Erro ao fazer logout';
+            toast.error(errorMessage);
+            // Mesmo se der erro no servidor, limpar localStorage
+            this.clearSession();
+            
+            throw error;
+        }
+    }
+
+    static async integratedVerifySession(): Promise<AuthResponse> {
+        try {
+            const response = await api.get("/api/auth/integrated/verify");
+            return response.data;
+        } catch (error) {
+            throw error;
+        }
+    }
+
+    static async integratedChangePassword(data: { codigo: number; senhaAtual: string; novaSenha: string }): Promise<AuthResponse> {
+        try {
+            const response = await api.post("/api/auth/integrated/change-password", data);
+            
+            if (response.data.success) {
+                toast.success(response.data.message || 'Senha alterada com sucesso!');
+            }
+            
+            return response.data;
+        } catch (error: any) {
+            const errorMessage = error?.response?.data?.message || error?.message || 'Erro ao alterar senha';
+            toast.error(errorMessage);
+            throw error;
+        }
+    }
+
+    static async integratedGetPermissions(): Promise<AuthResponse<any>> {
+        try {
+            const response = await api.get("/api/auth/integrated/permissions");
+            return response.data;
+        } catch (error: any) {
+            const errorMessage = error?.response?.data?.message || error?.message || 'Erro ao obter permissões';
+            console.error('Erro ao obter permissões:', errorMessage);
+            throw error;
+        }
+    }
+
+    // ===============================
     // MÉTODOS UTILITÁRIOS
     // ===============================
 
@@ -188,6 +270,8 @@ export default class authService {
         if (typeof window !== 'undefined') {
             localStorage.removeItem('token');
             localStorage.removeItem('user');
+            localStorage.removeItem('userType');
+            localStorage.removeItem('specificData');
         }
     }
 

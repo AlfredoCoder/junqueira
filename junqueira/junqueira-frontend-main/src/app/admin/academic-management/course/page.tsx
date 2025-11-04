@@ -44,7 +44,7 @@ import { CourseModal } from '@/components/course/course-modal';
 import { ConfirmDeleteCourseModal } from '@/components/course/confirm-delete-course-modal';
 import { useFilterOptions } from "@/hooks/useFilterOptions"
 
-import { useCourses, useDeleteCourse, /*useCourseStats*/ } from '@/hooks/useCourse';
+import { useCourses, useDeleteCourse, useCreateCourse, useUpdateCourse, /*useCourseStats*/ } from '@/hooks/useCourse';
 import { ICourse } from '@/types/course.types';
 import { toast } from 'react-toastify';
 
@@ -59,13 +59,16 @@ export default function ListCoursePage() {
 
   // Hook para exclusão de curso
   const { deleteCourse, loading: deleteLoading, error: deleteError } = useDeleteCourse();
-
-  const { statusOptions } = useFilterOptions();
-
-
+  
   // Estados do modal
   const [courseModalOpen, setCourseModalOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<ICourse | null>(null);
+  
+  // Hooks para criação e edição
+  const { createCourse, loading: createLoading } = useCreateCourse();
+  const { updateCourse, loading: updateLoading } = useUpdateCourse(selectedCourse?.codigo || 0);
+
+  const { statusOptions } = useFilterOptions();
   
   // Estados do modal de exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -113,9 +116,28 @@ export default function ListCoursePage() {
     setSelectedCourse(course);
     setCourseModalOpen(true);
   }, []);
-  const handleCourseModalSuccess = useCallback(() => {
-    refetch(); // Recarregar dados após criar/editar
-  }, []);
+  // Handler para submissão do modal (criar/editar)
+  const handleCourseSubmit = useCallback(async (data: { designacao: string; codigo_Status: number }) => {
+    try {
+      if (selectedCourse) {
+        // Editar curso existente
+        await updateCourse(data);
+        toast.success('Curso atualizado com sucesso!');
+      } else {
+        // Criar novo curso
+        await createCourse(data);
+        toast.success('Curso criado com sucesso!');
+      }
+      
+      // Fechar modal e recarregar dados
+      setCourseModalOpen(false);
+      setSelectedCourse(null);
+      refetch();
+    } catch (error) {
+      // Erro já tratado pelos hooks
+      console.error('Erro ao salvar curso:', error);
+    }
+  }, [selectedCourse, updateCourse, createCourse, refetch]);
   // Handler para abrir modal de exclusão
   const handleDeleteClick = useCallback((course: ICourse) => {
     setCourseToDelete({
@@ -446,7 +468,8 @@ export default function ListCoursePage() {
         open={courseModalOpen}
         onOpenChange={setCourseModalOpen}
         course={selectedCourse}
-        onSuccess={handleCourseModalSuccess}
+        onSubmit={handleCourseSubmit}
+        loading={createLoading || updateLoading}
       />
 
       {/* Modal de Confirmação de Exclusão */}

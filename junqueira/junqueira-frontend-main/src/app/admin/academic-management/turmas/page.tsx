@@ -57,7 +57,7 @@ import {
   UserX,
   Trash2,
 } from 'lucide-react';
-import { useTurmaManagerPaginated, useDeleteTurma } from '@/hooks';
+import { useTurmaManagerOptimized, useDeleteTurma } from '@/hooks/useTurmaOptimized';
 import { TurmaReportService } from '@/services/turmaReport.service';
 import api from '@/utils/api.utils';
 import { ITurma } from '@/types/turma.types';
@@ -83,7 +83,7 @@ export default function TurmasPage() {
     handleSearch,
     handlePageChange,
     refetch
-  } = useTurmaManagerPaginated();
+  } = useTurmaManagerOptimized();
 
   const [periodoFilter, setPeriodoFilter] = useState("all");
   const [cursoFilter, setCursoFilter] = useState("all");
@@ -274,21 +274,39 @@ export default function TurmasPage() {
     }
   };
 
-  const handleGenerateReport = useCallback(() => {
-    if (reportFormat === 'pdf') {
-      if (reportType === 'single' && selectedTurma) {
-        generateStudentListPDF(selectedTurma);
-      } else if (reportType === 'all') {
-        generateAllTurmasPDF();
+  const handleGenerateReport = useCallback(async () => {
+    try {
+      setIsGeneratingPDF(true);
+      
+      if (reportFormat === 'pdf') {
+        if (reportType === 'single' && selectedTurma) {
+          await TurmaReportService.generateSingleTurmaPDF(selectedTurma);
+          toast.success(`PDF da turma ${selectedTurma.designacao} gerado com sucesso!`);
+        } else if (reportType === 'all') {
+          const anoLectivoId = selectedAnoLectivo ? (typeof selectedAnoLectivo === 'string' ? parseInt(selectedAnoLectivo) : selectedAnoLectivo.codigo) : undefined;
+          await TurmaReportService.generateAllTurmasPDF(anoLectivoId);
+          toast.success('PDF de todas as turmas gerado com sucesso!');
+        }
+      } else if (reportFormat === 'doc') {
+        if (reportType === 'single' && selectedTurma) {
+          await TurmaReportService.generateSingleTurmaDOC(selectedTurma);
+          toast.success(`DOC da turma ${selectedTurma.designacao} gerado com sucesso!`);
+        } else if (reportType === 'all') {
+          const anoLectivoId = selectedAnoLectivo ? (typeof selectedAnoLectivo === 'string' ? parseInt(selectedAnoLectivo) : selectedAnoLectivo.codigo) : undefined;
+          await TurmaReportService.generateAllTurmasDOC(anoLectivoId);
+          toast.success('DOC de todas as turmas gerado com sucesso!');
+        }
       }
-    } else if (reportFormat === 'doc') {
-      if (reportType === 'single' && selectedTurma) {
-        generateStudentListDOC(selectedTurma);
-      } else if (reportType === 'all') {
-        generateAllTurmasDOC();
-      }
+      
+      setShowReportModal(false);
+    } catch (error) {
+      console.error('Erro ao gerar relatório:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Erro ao gerar relatório';
+      toast.error(errorMessage);
+    } finally {
+      setIsGeneratingPDF(false);
     }
-  }, []);
+  }, [reportFormat, reportType, selectedTurma, selectedAnoLectivo]);
   // Usar dados da paginação do servidor combinados com filtros locais
   const totalPages = pagination.totalPages;
   const currentTurmas = filteredTurmas;

@@ -61,13 +61,52 @@ class TeacherService {
     }
   }
 
-  async deleteDocente(id: number): Promise<{ success: boolean; message: string }> {
+  async deleteDocente(id: number): Promise<void> {
     try {
       const response = await api.delete(`/api/academic-staff/docentes/${id}`);
       toast.success(response.data.message || "Docente excluído com sucesso!");
-      return response.data;
     } catch (error: any) {
       const errorMessage = error?.response?.data?.message || error?.message || "Erro ao excluir docente";
+      toast.error(errorMessage);
+      throw error;
+    }
+  }
+
+  // ===============================
+  // ATRIBUIÇÕES DE PROFESSORES
+  // ===============================
+
+  async getAtribuicoesProfessor(professorId: number): Promise<any> {
+    try {
+      const response = await api.get(`/api/atribuicoes-professor/${professorId}`);
+      return response.data;
+    } catch (error: any) {
+      console.error('Erro ao buscar atribuições do professor:', error);
+      return {
+        success: false,
+        data: {
+          disciplinas: [],
+          turmas: [],
+          totalDisciplinas: 0,
+          totalTurmas: 0
+        }
+      };
+    }
+  }
+
+  async criarAtribuicaoCompleta(data: {
+    professorId: number;
+    disciplinaId: number;
+    cursoId: number;
+    turmaId?: number;
+    anoLectivo: string;
+  }): Promise<any> {
+    try {
+      const response = await api.post('/api/atribuicao-completa', data);
+      toast.success(response.data.message || "Atribuição criada com sucesso!");
+      return response.data;
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || "Erro ao criar atribuição";
       toast.error(errorMessage);
       throw error;
     }
@@ -79,11 +118,6 @@ class TeacherService {
 
   async getEspecialidades(): Promise<IEspecialidadeResponse> {
     const response = await api.get('/api/academic-staff/especialidades');
-    return response.data;
-  }
-
-  async getDocentesPorEspecialidade(especialidadeId: number): Promise<IDocenteListResponse> {
-    const response = await api.get(`/api/academic-staff/docentes/especialidade/${especialidadeId}`);
     return response.data;
   }
 

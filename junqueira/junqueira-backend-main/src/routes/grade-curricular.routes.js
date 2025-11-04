@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { GradeCurricularController } from '../controllers/grade-curricular.controller.js';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -293,5 +294,100 @@ router.get('/professor/:professorId/turmas-disciplinas', async (req, res) => {
     });
   }
 });
+
+// Novas rotas para gestão da grade curricular
+/**
+ * @swagger
+ * /api/grade-curricular:
+ *   post:
+ *     summary: Criar grade curricular para uma turma
+ *     tags: [Grade Curricular]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               gradeCurricular:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     codigo_disciplina:
+ *                       type: integer
+ *                     codigo_Classe:
+ *                       type: integer
+ *                     codigo_Curso:
+ *                       type: integer
+ *     responses:
+ *       200:
+ *         description: Grade curricular criada com sucesso
+ *       400:
+ *         description: Dados inválidos
+ *       500:
+ *         description: Erro interno do servidor
+ */
+router.post('/', GradeCurricularController.criarGradeCurricular);
+
+/**
+ * @swagger
+ * /api/grade-curricular/turma/{turmaId}:
+ *   get:
+ *     summary: Obter grade curricular por turma
+ *     tags: [Grade Curricular]
+ *     parameters:
+ *       - in: path
+ *         name: turmaId
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: ID da turma
+ *     responses:
+ *       200:
+ *         description: Grade curricular encontrada
+ *       404:
+ *         description: Turma não encontrada
+ *       500:
+ *         description: Erro interno do servidor
+ */
+router.get('/turma/:turmaId', GradeCurricularController.obterGradePorTurma);
+
+/**
+ * @swagger
+ * /api/grade-curricular:
+ *   get:
+ *     summary: Listar todas as grades curriculares
+ *     tags: [Grade Curricular]
+ *     responses:
+ *       200:
+ *         description: Grades curriculares listadas
+ *       500:
+ *         description: Erro interno do servidor
+ */
+router.get('/', GradeCurricularController.listarGradesCurriculares);
+
+/**
+ * @swagger
+ * /api/grade-curricular/{id}:
+ *   delete:
+ *     summary: Remover disciplina da grade curricular
+ *     tags: [Grade Curricular]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: ID do item da grade curricular
+ *     responses:
+ *       200:
+ *         description: Disciplina removida da grade
+ *       404:
+ *         description: Item não encontrado
+ *       500:
+ *         description: Erro interno do servidor
+ */
+router.delete('/:id', GradeCurricularController.removerDisciplinaGrade);
 
 export default router;

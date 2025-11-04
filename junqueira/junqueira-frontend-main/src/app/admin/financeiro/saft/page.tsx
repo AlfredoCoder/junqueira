@@ -5,85 +5,162 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Progress } from '@/components/ui/progress';
-import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 import { 
   Download, 
-  FileText, 
-  Shield, 
-  CheckCircle, 
-  AlertTriangle, 
-  XCircle,
-  Key,
-  Database,
+  FileText,
   Calendar,
-  Building,
-  Settings
+  AlertTriangle
 } from 'lucide-react';
-import SAFTService from '@/services/saft.service';
-import CryptoService from '@/services/crypto.service';
-import { ISAFTExportConfig, ISAFTExportResponse } from '@/types/saft.types';
+import WelcomeHeader from '@/components/layout/WelcomeHeader';
 
 export default function SAFTExportPage() {
-  const [config, setConfig] = useState<ISAFTExportConfig>({
+  const [config, setConfig] = useState({
     startDate: '',
     endDate: '',
     includeCustomers: true,
     includeProducts: true,
     includeInvoices: true,
-    includePayments: true,
-    companyInfo: {
-      nif: '',
-      name: '',
-      address: '',
-      city: 'Luanda',
-      postalCode: '',
-      phone: '',
-      email: ''
-    },
-    softwareInfo: {
-      name: 'Sistema Complexo Abilio Junqueira',
-      version: '1.0.0',
-      certificateNumber: '',
-      companyNIF: ''
-    }
+    includePayments: true
   });
 
   const [isExporting, setIsExporting] = useState(false);
-  const [exportProgress, setExportProgress] = useState(0);
-  const [exportResult, setExportResult] = useState<ISAFTExportResponse | null>(null);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
-  const [statistics, setStatistics] = useState<any>(null);
-  const [hasKeys, setHasKeys] = useState(false);
-  const [isLoadingCompany, setIsLoadingCompany] = useState(false);
+  const [statistics, setStatistics] = useState({
+    totalInvoices: 0,
+    totalCustomers: 0,
+    totalProducts: 0,
+    totalPayments: 0,
+    totalValue: 0
+  });
 
-  // Configurar datas padrão e carregar dados iniciais
   useEffect(() => {
-    // Usar período com dados de teste: 30/09 a 30/10
-    const startDate = '2025-09-30';
-    const endDate = '2025-10-30';
-    
-    setConfig(prev => ({
-      ...prev,
-      startDate,
-      endDate
-    }));
+    const today = new Date();
+    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    const startDate = firstDayOfMonth.toISOString().split('T')[0];
+    const endDate = today.toISOString().split('T')[0];
 
-    checkCryptoKeys();
-    loadCompanyInfo();
-    loadStatistics(startDate, endDate);
+    setConfig(prev => ({ ...prev, startDate, endDate }));
   }, []);
 
-  const loadCompanyInfo = async () => {
-    try {
-      setIsLoadingCompany(true);
-      const response = await SAFTService.getCompanyInfo();
+  const handleExport = async () => {
+    setIsExporting(true);
+    // Simular exportação
+    setTimeout(() => {
+      setIsExporting(false);
+      alert('Funcionalidade SAFT em desenvolvimento');
+    }, 2000);
+  };
+
+  return (
+    <div className="container mx-auto p-6 space-y-6">
+      <WelcomeHeader 
+        title="Exportação SAFT-AO" 
+        subtitle="Standard Audit File for Tax - Angola" 
+      />
       
-      if (response?.data) {
-        setConfig(prev => ({
+      <div className="grid gap-6">
+        {/* Configuração do Período */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5" />
+              Período de Exportação
+            </CardTitle>
+            <CardDescription>
+              Selecione o período para geração do ficheiro SAFT
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="startDate">Data Início</Label>
+                <Input
+                  id="startDate"
+                  type="date"
+                  value={config.startDate}
+                  onChange={(e) => setConfig(prev => ({ ...prev, startDate: e.target.value }))}
+                />
+              </div>
+              <div>
+                <Label htmlFor="endDate">Data Fim</Label>
+                <Input
+                  id="endDate"
+                  type="date"
+                  value={config.endDate}
+                  onChange={(e) => setConfig(prev => ({ ...prev, endDate: e.target.value }))}
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Estatísticas */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Estatísticas do Período</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+              <div className="text-center">
+                <div className="text-2xl font-bold text-blue-600">{statistics.totalInvoices}</div>
+                <div className="text-sm text-gray-600">Faturas</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-green-600">{statistics.totalCustomers}</div>
+                <div className="text-sm text-gray-600">Clientes</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-purple-600">{statistics.totalProducts}</div>
+                <div className="text-sm text-gray-600">Produtos</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-orange-600">{statistics.totalPayments}</div>
+                <div className="text-sm text-gray-600">Pagamentos</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-red-600">{statistics.totalValue.toLocaleString()} Kz</div>
+                <div className="text-sm text-gray-600">Valor Total</div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Aviso de Desenvolvimento */}
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-3 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+              <AlertTriangle className="h-5 w-5 text-yellow-600" />
+              <div>
+                <p className="font-medium text-yellow-800">Funcionalidade em Desenvolvimento</p>
+                <p className="text-sm text-yellow-700">A exportação SAFT-AO será implementada em breve.</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Botão de Exportação */}
+        <div className="flex justify-end">
+          <Button 
+            onClick={handleExport}
+            disabled={isExporting || !config.startDate || !config.endDate}
+            className="min-w-[200px]"
+          >
+            {isExporting ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                Gerando SAFT...
+              </>
+            ) : (
+              <>
+                <FileText className="w-4 h-4 mr-2" />
+                Gerar SAFT-AO
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
           ...prev,
           companyInfo: {
             ...prev.companyInfo,
@@ -104,7 +181,6 @@ export default function SAFTExportPage() {
       // Usar dados padrão quando API não disponível - não é erro crítico
     } finally {
       setIsLoadingCompany(false);
-    }
   };
 
   const loadStatistics = async (startDate: string, endDate: string) => {
@@ -112,27 +188,25 @@ export default function SAFTExportPage() {
       console.log('🔄 Carregando estatísticas para:', { startDate, endDate });
       const stats = await SAFTService.getExportStatistics(startDate, endDate);
       console.log('✅ Estatísticas recebidas:', stats);
-      console.log('📊 Valores específicos:', {
-        totalInvoices: stats.totalInvoices,
-        totalPayments: stats.totalPayments,
-        totalCustomers: stats.totalCustomers,
-        totalAmount: stats.totalAmount
-      });
       setStatistics(stats);
-    } catch (error: any) {
+    } catch (error) {
       console.error('❌ Erro ao carregar estatísticas:', error);
-      console.warn('⚠️ Usando dados mock');
       setStatistics({
-        totalInvoices: 156,
-        totalPayments: 142,
-        totalCustomers: 89,
-        totalProducts: 12,
-        totalAmount: 2450000.00
+        totalInvoices: 0,
+        totalCustomers: 0,
+        totalProducts: 0,
+        totalPayments: 0,
+        totalValue: 0,
+        period: {
+          startDate,
+          endDate
+        }
       });
     }
   };
 
   const checkCryptoKeys = () => {
+{{ ... }}
     const hasPrivateKey = localStorage.getItem('saft_private_key');
     const hasPublicKey = localStorage.getItem('saft_public_key');
     setHasKeys(!!(hasPrivateKey && hasPublicKey));

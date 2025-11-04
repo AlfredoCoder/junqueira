@@ -39,7 +39,7 @@ export function useTiposAvaliacao(page: number = 1, limit: number = 10, search?:
 
   useEffect(() => {
     fetchTiposAvaliacao();
-  }, [fetchTiposAvaliacao]);
+  }, [page, limit, search]); // Dependências específicas
 
   return {
     tiposAvaliacao,
@@ -72,7 +72,7 @@ export function useTipoAvaliacao(id: number) {
 
   useEffect(() => {
     fetchTipoAvaliacao();
-  }, [fetchTipoAvaliacao]);
+  }, [id]); // Dependência específica
 
   return {
     tipoAvaliacao,

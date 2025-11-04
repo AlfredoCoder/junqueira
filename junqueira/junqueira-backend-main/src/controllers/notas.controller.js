@@ -7,23 +7,98 @@ const prisma = new PrismaClient();
 
 /**
  * Calcular média do trimestre
+ * Só calcula se todas as 3 notas (MAC, PP, PT) estiverem preenchidas
  */
 const calcularMediaTrimestre = (notaMAC, notaPP, notaPT) => {
+  // Verificar se todas as 3 notas estão preenchidas
+  if (notaMAC === null || notaMAC === undefined || isNaN(notaMAC) ||
+      notaPP === null || notaPP === undefined || isNaN(notaPP) ||
+      notaPT === null || notaPT === undefined || isNaN(notaPT)) {
+    return null; // Não calcula se alguma nota estiver faltando
+  }
+  
   // Fórmula: MT = (MAC + PP + PT) / 3
-  const notas = [notaMAC, notaPP, notaPT].filter(nota => nota !== null && nota !== undefined);
-  
-  if (notas.length === 0) return null;
-  if (notas.length < 3) return null; // Só calcula se todas as notas estiverem preenchidas
-  
-  return notas.reduce((sum, nota) => sum + nota, 0) / notas.length;
+  const media = (parseFloat(notaMAC) + parseFloat(notaPP) + parseFloat(notaPT)) / 3;
+  return Math.round(media * 100) / 100; // Arredondar para 2 casas decimais
 };
 
 /**
  * Determinar classificação baseada na média
  */
 const determinarClassificacao = (media) => {
-  if (media === null || media === undefined) return 'Pendente';
-  return media >= 10 ? 'Aprovado' : 'Reprovado';
+  if (media === null || media === undefined) return null;
+  if (media >= 17) return 'Excelente';
+  if (media >= 14) return 'Muito Bom';
+  if (media >= 12) return 'Bom';
+  if (media >= 10) return 'Suficiente';
+  return 'Insuficiente';
+};
+
+/**
+ * Determinar aprovação baseada na média final da disciplina
+ */
+const determinarAprovacao = (mediaFinal) => {
+  if (mediaFinal === null || mediaFinal === undefined) return null;
+  return mediaFinal >= 10 ? 'Aprovado' : 'Reprovado';
+};
+
+/**
+ * Recalcular médias de todas as notas existentes
+ */
+const recalcularMediasExistentes = async (req, res) => {
+  try {
+    console.log('🔄 Iniciando recálculo de médias...');
+    
+    // Buscar todas as notas que têm as 3 notas preenchidas mas média nula
+    const notasParaRecalcular = await prisma.tb_notas_alunos.findMany({
+      where: {
+        notaMAC: { not: null },
+        notaPP: { not: null },
+        notaPT: { not: null },
+        OR: [
+          { mediaTrimestre: null },
+          { classificacao: null }
+        ]
+      }
+    });
+
+    console.log(`📊 Encontradas ${notasParaRecalcular.length} notas para recalcular`);
+
+    let recalculadas = 0;
+    
+    for (const nota of notasParaRecalcular) {
+      const mediaTrimestre = calcularMediaTrimestre(nota.notaMAC, nota.notaPP, nota.notaPT);
+      const classificacao = determinarClassificacao(mediaTrimestre);
+      
+      if (mediaTrimestre !== null) {
+        await prisma.tb_notas_alunos.update({
+          where: { codigo: nota.codigo },
+          data: {
+            mediaTrimestre,
+            classificacao
+          }
+        });
+        recalculadas++;
+        console.log(`✅ Recalculada nota ${nota.codigo}: MAC=${nota.notaMAC}, PP=${nota.notaPP}, PT=${nota.notaPT} → Média=${mediaTrimestre}, Class=${classificacao}`);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: `${recalculadas} médias recalculadas com sucesso`,
+      data: {
+        totalEncontradas: notasParaRecalcular.length,
+        recalculadas
+      }
+    });
+
+  } catch (error) {
+    console.error('Erro ao recalcular médias:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Erro interno do servidor'
+    });
+  }
 };
 
 /**
@@ -634,5 +709,6 @@ export default {
   lancarNota,
   lancarNotasLote,
   buscarHistoricoNota,
-  relatorioNotasTurma
+  relatorioNotasTurma,
+  recalcularMediasExistentes
 };

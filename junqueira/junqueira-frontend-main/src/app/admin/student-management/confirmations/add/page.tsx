@@ -27,8 +27,9 @@ import {
 } from 'lucide-react';
 import { useCreateConfirmation } from '@/hooks/useConfirmation';
 import { useTurmas } from '@/hooks/useTurma';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { IConfirmationInput } from '@/types/confirmation.types';
-import { useToast, ToastContainer } from '@/components/ui/toast';
+import { toast } from 'react-toastify';
 import api from '@/utils/api.utils';
 import * as yup from 'yup';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -67,17 +68,11 @@ const confirmationSchema = yup.object().shape({
     .oneOf(['Aprovado', 'Pendente', 'Reprovado'], 'Classificação inválida'),
   mes_Comecar: yup.string().optional(),
 });
-
 export default function AddConfirmationPage() {
   const router = useRouter();
-  const [enrollmentSearch, setEnrollmentSearch] = useState("");
-
-  // Hook para toasts
-  const { toasts, removeToast, success, error: showError } = useToast();
-
-  // Hooks para dados do backend
-  const { createConfirmation, loading: creatingConfirmation } = useCreateConfirmation();
-  const { turmas, isLoading: loadingTurmas, fetchTurmas } = useTurmas();
+  const { createConfirmation, loading: creating, error: createError } = useCreateConfirmation();
+  const { turmas, loading: turmasLoading } = useTurmas();
+  const { codigo_Utilizador: currentUserId } = useCurrentUser();
 
   // Estados para dados carregados
   const [searchResults, setSearchResults] = useState<any[]>([]);
@@ -86,6 +81,7 @@ export default function AddConfirmationPage() {
   const [loadingAcademicYears, setLoadingAcademicYears] = useState(false);
   const [selectedEnrollment, setSelectedEnrollment] = useState<any>(null);
   const [showSearchResults, setShowSearchResults] = useState(false);
+  const [enrollmentSearch, setEnrollmentSearch] = useState('');
 
   // Estados para busca de turmas
   const [turmaSearch, setTurmaSearch] = useState("");
@@ -109,7 +105,7 @@ export default function AddConfirmationPage() {
       codigo_Turma: 0,
       data_Confirmacao: "",
       codigo_Ano_lectivo: 0,
-      codigo_Utilizador: 1,
+      codigo_Utilizador: currentUserId || 1,
       codigo_Status: 1,
       classificacao: "",
       mes_Comecar: ""
@@ -127,7 +123,7 @@ export default function AddConfirmationPage() {
       console.log('Dados carregados!');
     };
     loadData();
-  };
+  }, []);
 
   // Função para buscar alunos matriculados
   const searchEnrollments = async (searchTerm: string) => {
@@ -156,7 +152,7 @@ export default function AddConfirmationPage() {
         setShowSearchResults(false);
       }
     } catch (error) {
-      showError('Erro ao buscar matrículas');
+      toast.error('Erro ao buscar matrículas');
       setSearchResults([]);
       setShowSearchResults(false);
     } finally {
@@ -191,7 +187,7 @@ export default function AddConfirmationPage() {
         setShowTurmaSearchResults(false);
       }
     } catch (error) {
-      showError('Erro ao buscar turmas');
+      toast.error('Erro ao buscar turmas');
       setTurmaSearchResults([]);
       setShowTurmaSearchResults(false);
     } finally {
@@ -252,7 +248,7 @@ export default function AddConfirmationPage() {
         (conf: any) => conf.codigo_Ano_lectivo === watchedValues.codigo_Ano_lectivo
       );
       if (existingConfirmation) {
-        showError('Aviso', 'Já existe confirmação para esta matrícula neste ano letivo');
+        toast.error('Já existe confirmação para esta matrícula neste ano letivo');
       }
     }
   }, [selectedEnrollment, watchedValues.codigo_Ano_lectivo]);
@@ -267,7 +263,7 @@ export default function AddConfirmationPage() {
         (conf: any) => conf.codigo_Ano_lectivo === data.codigo_Ano_lectivo
       );
       if (existingConfirmation) {
-        showError('Erro', 'Já existe confirmação para esta matrícula neste ano letivo');
+        toast.error('Já existe confirmação para esta matrícula neste ano letivo');
         return;
       }
     }
@@ -291,17 +287,14 @@ export default function AddConfirmationPage() {
 
       console.log('Dados originais:', data);
       console.log('Dados convertidos para envio:', dataToSend);
-
       console.log('Chamando createConfirmation com:', dataToSend);
       const result = await createConfirmation(dataToSend);
       console.log('Confirmação criada com sucesso:', result);
 
-      success('Confirmação criada com sucesso!', 'Redirecionando para a lista de confirmações...');
-
-      setTimeout(() => {
-        router.push('/admin/student-management/confirmations?success=created');
-      }, 2000);
-
+      toast.success('Confirmação criada com sucesso!', {
+        autoClose: 2000,
+        onClose: () => router.push('/admin/student-management/confirmations?success=created')
+      });
     } catch (error) {
       console.error("Erro ao salvar confirmação:", error);
 
@@ -319,7 +312,7 @@ export default function AddConfirmationPage() {
         }
       }
 
-      showError('Erro ao salvar confirmação', errorMessage);
+      toast.error(`Erro ao salvar confirmação: ${errorMessage}`);
     }
   };
 
@@ -805,8 +798,6 @@ export default function AddConfirmationPage() {
         </div>
       </form>
 
-      {/* Toast Notifications */}
-      <ToastContainer toasts={toasts} onRemove={removeToast} />
     </div>
   );
 }

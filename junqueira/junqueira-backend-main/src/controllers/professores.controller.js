@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { criarUsuarioProfessor } from '../services/userService.js';
 const prisma = new PrismaClient();
 
 // ===============================================================
@@ -110,7 +111,7 @@ const criarProfessor = async (req, res) => {
       especialidade,
       numeroFuncionario,
       dataAdmissao,
-      codigo_Utilizador
+      criarUsuario = true // Por padrão, criar usuário automaticamente
     } = req.body;
 
     // Validações básicas
@@ -133,6 +134,7 @@ const criarProfessor = async (req, res) => {
       });
     }
 
+    // Criar professor
     const professor = await prisma.tb_professores.create({
       data: {
         nome,
@@ -142,8 +144,7 @@ const criarProfessor = async (req, res) => {
         nivelAcademico,
         especialidade,
         numeroFuncionario,
-        dataAdmissao: dataAdmissao ? new Date(dataAdmissao) : null,
-        codigo_Utilizador: codigo_Utilizador || null
+        dataAdmissao: dataAdmissao ? new Date(dataAdmissao) : null
       },
       include: {
         tb_professor_disciplina: true,
@@ -151,10 +152,39 @@ const criarProfessor = async (req, res) => {
       }
     });
 
+    let dadosUsuario = null;
+
+    // Criar usuário automaticamente se solicitado
+    if (criarUsuario) {
+      try {
+        dadosUsuario = await criarUsuarioProfessor({
+          codigo: professor.codigo,
+          nome: professor.nome
+        });
+        
+        console.log(`✅ Professor ${nome} criado com usuário automático:`);
+        console.log(`   ID Professor: ${professor.codigo}`);
+        console.log(`   Username: ${dadosUsuario.username}`);
+        console.log(`   Senha temporária: ${dadosUsuario.senhaTemporaria}`);
+        
+      } catch (userError) {
+        console.error('⚠️  Erro ao criar usuário para professor:', userError);
+        // Não falha a criação do professor se houver erro na criação do usuário
+      }
+    }
+
     res.status(201).json({
       success: true,
       message: 'Professor criado com sucesso',
-      data: professor
+      data: {
+        professor,
+        usuario: dadosUsuario ? {
+          username: dadosUsuario.username,
+          senhaTemporaria: dadosUsuario.senhaTemporaria,
+          tipo: dadosUsuario.tipo,
+          observacao: 'Usuário criado automaticamente. Altere a senha no primeiro login.'
+        } : null
+      }
     });
   } catch (error) {
     console.error('Erro ao criar professor:', error);

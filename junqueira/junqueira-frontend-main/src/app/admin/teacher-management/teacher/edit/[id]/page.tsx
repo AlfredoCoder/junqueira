@@ -1,331 +1,255 @@
-"use client";
+'use client';
 
-import React, { useCallback, useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { yupResolver } from '@hookform/resolvers/yup';
-import { useForm, Controller } from 'react-hook-form';
-import * as yup from 'yup';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  ArrowLeft,
-  Save,
-  Loader2,
-  AlertCircle,
-  User,
-  GraduationCap,
-} from 'lucide-react';
-
-import { useDocente, useUpdateDocente, useEspecialidades } from '@/hooks/useTeacher';
-import { useStatus } from '@/hooks/useStatusControl';
-
-// Schema de validação
-const docenteSchema = yup.object({
-  nome: yup.string().required('Nome é obrigatório'),
-  email: yup.string().email('Email inválido').required('Email é obrigatório'),
-  contacto: yup.string().required('Contacto é obrigatório'),
-  status: yup.number().default(1),
-  codigo_Especialidade: yup.number().required('Especialidade é obrigatória'),
-});
-
-type DocenteFormData = yup.InferType<typeof docenteSchema>;
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ArrowLeft, Save, Loader2, User } from 'lucide-react';
+import { toast } from 'react-toastify';
 
 export default function EditTeacherPage() {
   const router = useRouter();
   const params = useParams();
-  const teacherId = parseInt(params.id as string);
+  const teacherId = params.id as string;
 
-  const { docente: teacher, loading, error } = useDocente(teacherId);
-  const { updateDocente, loading: updateLoading } = useUpdateDocente();
-  const { especialidades } = useEspecialidades();
-  const { status } = useStatus(1, 100, "");
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
-
-  const { control, handleSubmit: handleFormSubmit, formState: { errors }, reset } = useForm<DocenteFormData>({
-    resolver: yupResolver(docenteSchema),
-    defaultValues: {
-      nome: '',
-      email: '',
-      contacto: '',
-      status: 1,
-      codigo_Especialidade: 1,
-    }
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [formData, setFormData] = useState({
+    nome: '',
+    email: '',
+    telefone: '',
+    formacao: '',
+    nivelAcademico: '',
+    especialidade: '',
+    numeroFuncionario: '',
+    status: 'Activo'
   });
 
-  // Carregar dados do docente no formulário
   useEffect(() => {
-    if (teacher) {
-      reset({
-        nome: teacher.nome || '',
-        email: teacher.email || '',
-        contacto: teacher.contacto || '',
-        status: teacher.status || 1,
-        codigo_Especialidade: teacher.codigo_Especialidade || 1,
-      });
+    fetchProfessor();
+  }, [teacherId]);
+
+  const fetchProfessor = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch(`http://localhost:8000/api/professores/${teacherId}`);
+      
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success) {
+          setFormData({
+            nome: data.data.nome || '',
+            email: data.data.email || '',
+            telefone: data.data.telefone || '',
+            formacao: data.data.formacao || '',
+            nivelAcademico: data.data.nivelAcademico || '',
+            especialidade: data.data.especialidade || '',
+            numeroFuncionario: data.data.numeroFuncionario || '',
+            status: data.data.status || 'Activo'
+          });
+        } else {
+          toast.error(data.message || 'Erro ao carregar professor');
+        }
+      } else {
+        toast.error('Erro ao carregar professor');
+      }
+    } catch (error) {
+      console.error('Erro ao buscar professor:', error);
+      toast.error('Erro de conexão');
+    } finally {
+      setLoading(false);
     }
-  }, [teacher, reset]);
-
-  const handleSubmit = async (data: DocenteFormData) => {
-
-    setIsSubmitting(true);
-    setSaveSuccess(false);
-
-    const result = await updateDocente(teacherId, data);
-
-    if (result) {
-      setSaveSuccess(true);
-      setTimeout(() => {
-        router.push('/admin/teacher-management/teacher');
-      }, 2000);
-    }
-    setIsSubmitting(false);
   };
 
-  const handleBack = useCallback(() => {
-    router.back();
-  }, []);
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!formData.nome || !formData.email) {
+      toast.error('Nome e email são obrigatórios');
+      return;
+    }
+
+    try {
+      setSaving(true);
+      const response = await fetch(`http://localhost:8000/api/professores/${teacherId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success) {
+          toast.success('Professor atualizado com sucesso!');
+          router.push('/admin/teacher-management/teacher');
+        } else {
+          toast.error(data.message || 'Erro ao atualizar professor');
+        }
+      } else {
+        toast.error('Erro ao atualizar professor');
+      }
+    } catch (error) {
+      console.error('Erro ao atualizar professor:', error);
+      toast.error('Erro de conexão');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (loading) {
     return (
-      <div className="space-y-6 ultra-fast-fade">
-        <div className="flex items-center justify-center py-8">
-          <Loader2 className="h-8 w-8 animate-spin text-[#182F59] loading-spinner" />
-          <span className="ml-2 text-gray-600">Carregando dados do docente...</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="space-y-6 ultra-fast-fade">
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-          <div className="flex items-center">
-            <AlertCircle className="h-5 w-5 text-red-500 mr-2" />
-            <div>
-              <span className="text-red-700 font-medium">Erro ao carregar docente:</span>
-              <p className="text-red-600 text-sm mt-1">{error}</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!teacher) {
-    return (
-      <div className="space-y-6 ultra-fast-fade">
-        <div className="text-center py-8">
-          <p className="text-gray-500">Docente não encontrado</p>
-        </div>
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 ultra-fast-fade">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8 bg-white p-6 rounded-2xl shadow">
-        <div className="flex items-center space-x-4">
-          <Button variant="outline" size="sm" onClick={handleBack}>
-            <ArrowLeft className="w-4 h-4 mr-2" />
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Button
+            variant="outline"
+            onClick={() => router.back()}
+            className="flex items-center gap-2"
+          >
+            <ArrowLeft className="h-4 w-4" />
             Voltar
           </Button>
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Editar Docente</h1>
-            <p className="text-gray-600">{teacher.nome}</p>
-          </div>
+          <h1 className="text-2xl font-bold">Editar Professor</h1>
         </div>
+      </div>
 
-        {/* Botões de Ação no Header */}
-        <div className="flex items-center space-x-4">
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <User className="h-5 w-5" />
+              Informações Pessoais
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="nome">Nome *</Label>
+                <Input
+                  id="nome"
+                  value={formData.nome}
+                  onChange={(e) => handleInputChange('nome', e.target.value)}
+                  placeholder="Nome completo"
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="email">Email *</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => handleInputChange('email', e.target.value)}
+                  placeholder="email@exemplo.com"
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="telefone">Telefone</Label>
+                <Input
+                  id="telefone"
+                  value={formData.telefone}
+                  onChange={(e) => handleInputChange('telefone', e.target.value)}
+                  placeholder="+244 900 000 000"
+                />
+              </div>
+              <div>
+                <Label htmlFor="numeroFuncionario">Número de Funcionário</Label>
+                <Input
+                  id="numeroFuncionario"
+                  value={formData.numeroFuncionario}
+                  onChange={(e) => handleInputChange('numeroFuncionario', e.target.value)}
+                  placeholder="PROF001"
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Formação Acadêmica</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="formacao">Formação</Label>
+                <Input
+                  id="formacao"
+                  value={formData.formacao}
+                  onChange={(e) => handleInputChange('formacao', e.target.value)}
+                  placeholder="Licenciatura em..."
+                />
+              </div>
+              <div>
+                <Label htmlFor="nivelAcademico">Nível Acadêmico</Label>
+                <Input
+                  id="nivelAcademico"
+                  value={formData.nivelAcademico}
+                  onChange={(e) => handleInputChange('nivelAcademico', e.target.value)}
+                  placeholder="Licenciado, Mestre, Doutor..."
+                />
+              </div>
+              <div>
+                <Label htmlFor="especialidade">Especialidade</Label>
+                <Input
+                  id="especialidade"
+                  value={formData.especialidade}
+                  onChange={(e) => handleInputChange('especialidade', e.target.value)}
+                  placeholder="Área de especialização"
+                />
+              </div>
+              <div>
+                <Label htmlFor="status">Status</Label>
+                <select
+                  id="status"
+                  value={formData.status}
+                  onChange={(e) => handleInputChange('status', e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <option value="Activo">Ativo</option>
+                  <option value="Inactivo">Inativo</option>
+                </select>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="flex justify-end gap-4">
           <Button
             type="button"
             variant="outline"
-            onClick={handleBack}
-            disabled={isSubmitting}
+            onClick={() => router.back()}
           >
             Cancelar
           </Button>
           <Button
-            type="button"
-            onClick={() => handleFormSubmit(handleSubmit)()}
-            disabled={isSubmitting || updateLoading}
-            className="bg-[#3B6C4D] hover:bg-[#8B4513]"
+            type="submit"
+            disabled={saving}
+            className="flex items-center gap-2"
           >
-            {isSubmitting || updateLoading ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin loading-spinner" />
+            {saving ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <Save className="w-4 h-4 mr-2" />
+              <Save className="h-4 w-4" />
             )}
-            {isSubmitting || updateLoading ? 'Salvando...' : 'Salvar Alterações'}
+            {saving ? 'Salvando...' : 'Salvar'}
           </Button>
-        </div>
-      </div>
-
-      {/* Estados de Sucesso e Erro */}
-      {saveSuccess && (
-        <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
-          <div className="flex items-center">
-            <div className="text-green-500 mr-2">✓</div>
-            <span className="text-green-700">Docente atualizado com sucesso! Redirecionando...</span>
-          </div>
-        </div>
-      )}
-
-      {/* Formulário */}
-      <form onSubmit={handleFormSubmit(handleSubmit)} className="space-y-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Informações Básicas */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <User className="h-5 w-5" />
-                <span>Informações Básicas</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label htmlFor="nome">Nome Completo <span className="text-red-500">*</span></Label>
-                <Controller
-                  name="nome"
-                  control={control}
-                  render={({ field }) => (
-                    <Input
-                      {...field}
-                      id="nome"
-                      placeholder="Nome completo do docente"
-                      className={errors.nome ? 'border-red-500' : ''}
-                    />
-                  )}
-                />
-                {errors.nome && (
-                  <p className="text-red-500 text-sm mt-1">{errors.nome.message}</p>
-                )}
-              </div>
-
-              <div>
-                <Label htmlFor="email">Email <span className="text-red-500">*</span></Label>
-                <Controller
-                  name="email"
-                  control={control}
-                  render={({ field }) => (
-                    <Input
-                      {...field}
-                      id="email"
-                      type="email"
-                      placeholder="email@exemplo.com"
-                      className={errors.email ? 'border-red-500' : ''}
-                    />
-                  )}
-                />
-                {errors.email && (
-                  <p className="text-red-500 text-sm mt-1">{errors.email.message}</p>
-                )}
-              </div>
-
-              <div>
-                <Label htmlFor="contacto">Contacto <span className="text-red-500">*</span></Label>
-                <Controller
-                  name="contacto"
-                  control={control}
-                  render={({ field }) => (
-                    <Input
-                      {...field}
-                      id="contacto"
-                      placeholder="923456789"
-                      className={errors.contacto ? 'border-red-500' : ''}
-                    />
-                  )}
-                />
-                {errors.contacto && (
-                  <p className="text-red-500 text-sm mt-1">{errors.contacto.message}</p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Informações Acadêmicas */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <GraduationCap className="h-5 w-5" />
-                <span>Informações Acadêmicas</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label htmlFor="especialidade">Especialidade <span className="text-red-500">*</span></Label>
-                <Controller
-                  name="codigo_Especialidade"
-                  control={control}
-                  render={({ field }) => (
-                    <Select
-                      value={field.value?.toString()}
-                      onValueChange={(value) => field.onChange(parseInt(value))}
-                    >
-                      <SelectTrigger className={errors.codigo_Especialidade ? 'border-red-500' : ''}>
-                        <SelectValue placeholder="Selecione uma especialidade" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {especialidades.map((esp) => (
-                          <SelectItem key={esp.codigo} value={esp.codigo.toString()}>
-                            {esp.designacao}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.codigo_Especialidade && (
-                  <p className="text-red-500 text-sm mt-1">{errors.codigo_Especialidade.message}</p>
-                )}
-              </div>
-
-              <div>
-                <Label htmlFor="status">Status <span className="text-red-500">*</span></Label>
-                <Controller
-                  name="status"
-                  control={control}
-                  render={({ field }) => (
-                    <Select
-                      value={field.value?.toString()}
-                      onValueChange={(value) => field.onChange(parseInt(value))}
-                    >
-                      <SelectTrigger className={errors.status ? 'border-red-500' : ''}>
-                        <SelectValue placeholder="Selecione o status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {status.map((item) => (
-                          <SelectItem key={item.codigo} value={item.codigo.toString()}>
-                            {item.designacao}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.status && (
-                  <p className="text-red-500 text-sm mt-1">{errors.status.message}</p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
         </div>
       </form>
     </div>

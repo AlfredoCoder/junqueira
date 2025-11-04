@@ -28,6 +28,7 @@ import {
   LogOut,
   Building,
   UserCog,
+  MapPin,
   TrendingUp,
   Shield,
 } from "lucide-react"
@@ -64,10 +65,10 @@ const menuItems: MenuItem[] = [
       { title: "Cursos", icon: School, href: "/admin/academic-management/course" },
       { title: "Disciplinas", icon: BookOpen, href: "/admin/academic-management/discipline" },
       { title: "Classes", icon: GraduationCap, href: "/admin/academic-management/classes" },
+      { title: "Salas", icon: MapPin, href: "/admin/academic-management/salas" },
       { title: "Turmas", icon: School, href: "/admin/academic-management/turmas" },
-      { title: "Trimestres", icon: FileText, href: "/admin/academic-management/notes" },
-      { title: "Lançamento de Notas", icon: FileText, href: "/admin/teacher-management/notas" },
-      { title: "Visualizar Notas", icon: BarChart3, href: "/admin/teacher-management/notas/visualizar" }
+      { title: "Trimestres", icon: FileText, href: "/admin/academic-management/trimestres" },
+      { title: "Lançamento de Notas", icon: FileText, href: "/admin/teacher-management/notas/professor" }
     ]
   },
   {
@@ -85,7 +86,6 @@ const menuItems: MenuItem[] = [
     children: [
       { title: "Pagamentos", icon: Wallet, href: "/admin/financeiro/pagamentos" },
       { title: "Relatórios de Vendas", icon: TrendingUp, href: "/admin/financeiro/relatorios-vendas" },
-      { title: "Exportação SAFT-AO", icon: Shield, href: "/admin/financeiro/saft" },
       { title: "Serviços", icon: FileText, href: "/admin/finance-management/services" },
       { title: "Notas de Crédito", icon: FileText, href: "/admin/financeiro/notas-credito" }
     ]
@@ -105,8 +105,14 @@ const menuItems: MenuItem[] = [
     children: [
       { title: "Dados Institucionais", icon: Building, href: "/admin/settings-management/instituicao" },
       { title: "Ano Letivo", icon: Calendar, href: "/admin/settings-management/ano-letivo" },
-      { title: "Usuários", icon: UserCog, href: "/admin/settings-management/usuarios" }
+      { title: "Usuários", icon: UserCog, href: "/admin/settings-management/usuarios" },
+      { title: "Períodos de Lançamento", icon: Calendar, href: "/admin/settings-management/periodos-lancamento" }
     ]
+  },
+  {
+    title: "Meu Perfil",
+    icon: UserCog,
+    href: "/admin/perfil"
   }
 ]
 
@@ -119,7 +125,7 @@ interface SidebarProps {
 export default function Sidebar({ isCollapsed = false, onLogout }: SidebarProps) {
   const pathname = usePathname()
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set())
-  const { permissions, canAccess } = usePermissions()
+  const { canAccess, loading, userInfo } = usePermissions()
 
   // Auto-expandir menu que contém a página ativa
   useEffect(() => {
@@ -179,24 +185,29 @@ export default function Sidebar({ isCollapsed = false, onLogout }: SidebarProps)
 
   // Filtrar itens do menu baseado nas permissões
   const filterMenuItems = (items: MenuItem[]): MenuItem[] => {
+    // Se ainda está carregando, mostrar todos os itens para evitar flash
+    if (loading) return items;
+    
     return items.filter(item => {
-      // Dashboard sempre visível
+      // Dashboard sempre visível se o usuário tem pelo menos uma permissão
       if (item.href === "/admin") return true;
       
-      // Verificar permissões por título do menu
+      // Verificar permissões por título do menu usando o novo sistema
       switch (item.title) {
         case "Gestão de Alunos":
-          return permissions.canAccessStudentManagement;
+          return canAccess.gestaoAlunos();
         case "Gestão Acadêmica":
-          return permissions.canAccessAcademicManagement;
+          return canAccess.gestaoAcademica() || canAccess.lancamentoNotas() || canAccess.visualizarNotas();
         case "Professores":
-          return permissions.canAccessAcademicManagement; // Professores faz parte da gestão acadêmica
+          return canAccess.professores();
         case "Financeiro":
-          return permissions.canAccessFinancial;
+          return canAccess.financeiro() || canAccess.pagamentos();
         case "Relatórios":
-          return permissions.canAccessReports;
+          return canAccess.relatoriosFinanceiros();
         case "Configurações":
-          return permissions.canAccessSettings;
+          return canAccess.configuracoes();
+        case "Meu Perfil":
+          return canAccess.perfil();
         default:
           return true;
       }
@@ -209,16 +220,28 @@ export default function Sidebar({ isCollapsed = false, onLogout }: SidebarProps)
           // Filtrar sub-itens financeiros especificamente
           if (item.title === "Financeiro") {
             if (child.href.includes('/pagamentos')) {
-              return permissions.canAccessPayments;
+              return canAccess.pagamentos();
             }
             if (child.href.includes('/relatorios-vendas') || child.href.includes('/financial')) {
-              return permissions.canAccessFinancialReports;
-            }
-            if (child.href.includes('/saft')) {
-              return permissions.canAccessSAFT;
+              return canAccess.relatoriosFinanceiros();
             }
             if (child.href.includes('/services') || child.href.includes('/credit-notes')) {
-              return permissions.canAccessFinancialSettings;
+              return canAccess.financeiro(); // Configurações financeiras
+            }
+          }
+          
+          // Filtrar sub-itens de configurações
+          if (item.title === "Configurações") {
+            if (child.href.includes('/periodos-lancamento')) {
+              return canAccess.configuracoes();
+            }
+          }
+          
+          // Filtrar sub-itens de Gestão Acadêmica
+          if (item.title === "Gestão Acadêmica") {
+            if (child.title === "Lançamento de Notas") {
+              // Ocultar "Lançamento de Notas" para administradores
+              return !userInfo?.isAdmin && canAccess.lancamentoNotas();
             }
           }
           
@@ -366,6 +389,7 @@ export default function Sidebar({ isCollapsed = false, onLogout }: SidebarProps)
                       <div className="ml-6 space-y-1 relative">
                         <div className="absolute left-2 top-0 bottom-0 w-px bg-gray-200"></div>
                         {item.children?.map((child) => (
+                          child.href ? (
                           <Link
                             key={child.href}
                             href={child.href}
@@ -391,6 +415,7 @@ export default function Sidebar({ isCollapsed = false, onLogout }: SidebarProps)
                             )} />
                             <span className="flex-1 text-left text-xs">{child.title}</span>
                           </Link>
+                          ) : null
                         ))}
                       </div>
                     </CollapsibleContent>
